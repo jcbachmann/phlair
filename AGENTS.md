@@ -81,8 +81,13 @@ _Settings → Phlair_, see `docs/PHORGE.md`).
   The normal save (5 s after the last click) reads the source fresh. Leaving the page (hidden, closed, reloaded) saves
   in **one** keepalive request with the source read and checked at the first click: a fresh read on leaving was tried
   before and lost saves (phones freeze hidden pages, a closed tab cancels the reads). Saves of one text run one after
-  another, and new clicks read only after a running save. Accepted risk: an edit of someone else in the seconds
-  between the first click and leaving is overwritten (the timeline keeps it).
+  another, and new clicks read only after a running save. A text over 64 KiB, which browsers do not send with
+  keepalive, goes as a normal request (it finishes while the page is hidden, not once it is closed). Accepted risks:
+  an edit of someone else in the seconds between the first click and leaving is overwritten (the timeline keeps it);
+  clicks made before their source is read, or while an earlier save runs, are lost if the page is closed then: the
+  browser asks before leaving, but pauses the page's scripts while it asks, so only staying saves them (a server-side
+  toggle in the library would remove this). Boxes are clickable only where the viewer may edit: their own comments,
+  and texts whose edit action Phorge enables for them.
 - **Lists look exactly like the render, also while editing** (asked for more than once; last fixed 2026-11-25):
   bullets, numbers and checkboxes where the page draws them beside their text, items as far apart as on the page, in
   Chromium and Firefox, also in lists nested in checklist items and in quotes. The test "lists, highlighted and

@@ -212,12 +212,13 @@ nothing moves when the cursor moves.
   there, and scroll where they do not fit (elsewhere they open where there is room).
 - **Fullscreen:** the editor has the page's background (Phorge's text field is a tint over the page).
 - **Actions of a comment** can be removed by their X on phones too (Phorge hides it there).
-- **Checkboxes in rendered text** can be clicked: in task descriptions, revision summaries and test plans, wiki pages
-  and comments, a click checks or unchecks the box at once, and 5 seconds after the last click the boxes clicked are
-  saved, one edit per text (only those boxes change, as the page shows them), if you may edit it. A link followed saves
-  them first; when the page is hidden or left otherwise (another tab or app, closing, reloading, where the browser asks
-  first), they are saved right away, in a request the browser finishes after the page is gone.
-  Quitting the browser at once, or a text over 64 KB, can still lose them: browsers give a closing page no more time.
+- **Checkboxes in rendered text** can be clicked where you may edit the text: in task descriptions, revision summaries
+  and test plans, wiki pages, and your own comments. A click checks or unchecks the box at once, and 5 seconds after
+  the last click the boxes clicked are saved, one edit per text (only those boxes change, as the page shows them). A
+  link followed saves them first; when the page is hidden (another tab or app), they are saved right away. Closing or
+  reloading the page, the browser asks first: staying saves them; leaving saves them too, unless they were clicked
+  less than a moment ago (their text is read first) or the text is over 64 KB. A save that fails says whether Phorge
+  refused it or did not answer.
 - **SharePoint and OneDrive links to files and folders in rendered text** keep their text, and show an icon of the
   kind of file and, on hover, what the URL tells about the file (its kind, name, site and folder). Where there is more
   than one way to open one, a click shows them in a menu (Ctrl+click opens the link in a new tab), under two headings

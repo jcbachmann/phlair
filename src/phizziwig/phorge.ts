@@ -227,17 +227,24 @@ async function request(path: string, init: RequestInit, query: Record<string, st
   return (await requestWithMetadata(path, init, query)).payload;
 }
 
+/**
+ * Whether a request's body may go with keepalive: browsers refuse keepalive
+ * requests over 64 KiB (with those still in flight). A larger one goes as
+ * usual, which finishes while the page stays: hidden, or while the browser
+ * asks before leaving it (checkboxes.ts).
+ */
+function keepaliveFits(body: URLSearchParams): boolean {
+  return new TextEncoder().encode(body.toString()).length < 60 * 1024;
+}
+
 async function post(
   path: string,
   params: Record<string, string>,
   query: Record<string, string> = {},
   keepalive = false,
 ): Promise<AjaxResponse> {
-  return requestWithMetadata(
-    path,
-    { method: "POST", body: new URLSearchParams({ __csrf__: csrfToken(), ...params }), keepalive },
-    query,
-  );
+  const body = new URLSearchParams({ __csrf__: csrfToken(), ...params });
+  return requestWithMetadata(path, { method: "POST", body, keepalive: keepalive && keepaliveFits(body) }, query);
 }
 
 export interface Rendered {
@@ -358,12 +365,13 @@ export async function conduit(
   /** Sent also when the page is left (e.g. saving on leaving it). */
   keepalive = false,
 ): Promise<unknown> {
+  const body = new URLSearchParams({ params: JSON.stringify(params), output: "json", __csrf__: csrfToken() });
   const response = await pageFetch(new URL(`/api/${method}`, location.origin).toString(), {
     method: "POST",
     credentials: "same-origin",
-    keepalive,
+    keepalive: keepalive && keepaliveFits(body),
     signal: AbortSignal.timeout(timeout),
-    body: new URLSearchParams({ params: JSON.stringify(params), output: "json", __csrf__: csrfToken() }),
+    body,
   });
   if (!response.ok) {
     throw new Error(`Phorge: ${response.status} for ${method}`);

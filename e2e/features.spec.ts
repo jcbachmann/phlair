@@ -19,7 +19,7 @@ import {
   settled,
   textarea,
 } from "./helpers";
-import { FILES_URL } from "./env";
+import { authFile, FILES_URL } from "./env";
 
 const source = (page: Page) => textarea(page).inputValue();
 const selected = (page: Page) =>
@@ -4935,7 +4935,7 @@ test.describe("checkboxes in rendered text", () => {
     await expect.poll(raw).toBe(content.replace("- [ ] see", "- [x] see"));
   });
 
-  test("a save that fails is said, and the checkbox stays as it was", async ({ page }) => {
+  test("a save that fails is said, refused or unanswered, and the checkbox stays as it was", async ({ page }) => {
     await page.goto("/maniphest/");
     const task = await conduit(page, "maniphest.edit", {
       transactions: [
@@ -4949,7 +4949,16 @@ test.describe("checkboxes in rendered text", () => {
     const box = boxes(page, ".phui-property-list-text-content").first();
     await box.click();
     await saveNow(page);
-    await expect(page.locator(".rme-check-note")).toContainText("could not be saved");
+    const note = page.locator(".rme-check-note");
+    await expect(note).toContainText("could not be saved: Phorge refused to save the description");
+    await expect(box).not.toBeChecked();
+
+    // Offline: no answer at all.
+    await page.unroute(/\/api\/maniphest\.edit/);
+    await page.route(/\/api\/maniphest\.edit/, (route) => route.abort("internetdisconnected"));
+    await box.click();
+    await saveNow(page);
+    await expect(note.last()).toContainText("could not be saved: Phorge did not answer");
     await expect(box).not.toBeChecked();
   });
 
@@ -5097,7 +5106,7 @@ test.describe("checkboxes in rendered text", () => {
     await expect.poll(source).toBe("- [ ] one\n- [x] two");
   });
 
-  test("leaving before the source is read: the browser asks, and meanwhile it is saved", async ({ page }) => {
+  test("leaving before the source is read: the browser asks, and staying saves the boxes", async ({ page }) => {
     await page.goto("/maniphest/");
     const task = await conduit(page, "maniphest.edit", {
       transactions: [
@@ -5107,30 +5116,96 @@ test.describe("checkboxes in rendered text", () => {
     });
     await page.goto(`/T${task.object.id}`);
     await addPhlair(page);
-    // A slow server.
+    // A slow server: the source is not read yet when the page is left.
     await page.route(/\/api\/maniphest\.search/, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 800));
       await route.continue();
     });
     let asked = false;
-    page.on("dialog", async (dialog) => {
+    page.once("dialog", (dialog) => {
       asked = dialog.type() === "beforeunload";
-      // Read like a person reads it.
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      await dialog.accept();
+      void dialog.dismiss();
     });
     const box = boxes(page, ".phui-property-list-text-content").first();
     await box.click();
     // The click is taken a task later (after the browser put the box back):
     // leaving before that, there would be nothing to save yet.
     await expect(box).toHaveClass(/rme-pending/);
-    await page.goto("/maniphest/");
-    expect(asked).toBe(true);
+    // The browser asks; the page stays.
+    await page.evaluate(() => location.assign("/maniphest/"));
+    await expect.poll(() => asked).toBe(true);
     await page.unroute(/\/api\/maniphest\.search/);
     const source = async () =>
       (await conduit(page, "maniphest.search", { constraints: { ids: [task.object.id] } })).data[0].fields.description
         .raw;
     await expect.poll(source).toBe("- [x] one");
+    expect(new URL(page.url()).pathname).toBe(`/T${task.object.id}`);
+  });
+
+  test("only texts the viewer may edit have boxes to click: their own comments, what the edit policy allows", async ({
+    page,
+    browser,
+  }) => {
+    await page.goto("/maniphest/");
+    const admin = (await conduit(page, "user.whoami", {})).phid;
+    const task = await conduit(page, "maniphest.edit", {
+      transactions: [
+        { type: "title", value: "Whose boxes" },
+        { type: "description", value: "- [ ] described" },
+        // Only admin may edit it.
+        { type: "edit", value: admin },
+        { type: "comment", value: "- [ ] commented by admin" },
+      ],
+    });
+    const alice = await browser.newPage({ storageState: authFile("alice") });
+    try {
+      await alice.goto("/maniphest/");
+      await conduit(alice, "maniphest.edit", {
+        objectIdentifier: `T${task.object.id}`,
+        transactions: [{ type: "comment", value: "- [ ] commented by alice" }],
+      });
+      const clickable = async (viewer: Page) => {
+        await viewer.goto(`/T${task.object.id}`);
+        await addPhlair(viewer);
+        const all = viewer.locator("ul.remarkup-list-with-checkmarks li");
+        await expect(all).toHaveCount(3);
+        await expect(viewer.locator("input.rme-checkable")).not.toHaveCount(0);
+        return viewer
+          .locator("ul.remarkup-list-with-checkmarks li:has(input.rme-checkable:not([disabled]))")
+          .allTextContents();
+      };
+      expect((await clickable(page)).map((text) => text.trim())).toEqual(["described", "commented by admin"]);
+      expect((await clickable(alice)).map((text) => text.trim())).toEqual(["commented by alice"]);
+    } finally {
+      await alice.close();
+    }
+  });
+
+  test("a text too long to save while the page goes is saved when it is hidden too", async ({ page }) => {
+    await page.goto("/maniphest/");
+    // Over the 64 KiB that browsers send while a page goes (keepalive).
+    const description = `- [ ] one\n\n${"A paragraph of many words that make the text long. ".repeat(1500)}`;
+    const task = await conduit(page, "maniphest.edit", {
+      transactions: [
+        { type: "title", value: "A long text with a checkbox" },
+        { type: "description", value: description },
+      ],
+    });
+    await page.goto(`/T${task.object.id}`);
+    await addPhlair(page);
+    // The source is read and checked at the first click.
+    const checked = page.waitForResponse((response) => response.url().includes("/api/remarkup.process"));
+    await boxes(page, ".phui-property-list-text-content").first().click();
+    await checked;
+    // Another tab or app.
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const source = async () =>
+      (await conduit(page, "maniphest.search", { constraints: { ids: [task.object.id] } })).data[0].fields.description
+        .raw;
+    await expect.poll(source).toBe(description.replace("- [ ]", "- [x]"));
   });
 
   test("a link followed (to the same page) saves first: the page it opens shows the boxes saved", async ({ page }) => {

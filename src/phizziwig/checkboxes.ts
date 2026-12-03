@@ -111,13 +111,31 @@ async function commentAt(monogram: string, anchor: number): Promise<Transaction>
   return comment;
 }
 
-/** The text a checkbox is in, if it can be saved. */
+/** The profile of the user viewing the page, as Phorge's main menu links it ("/p/alice/"). */
+function viewerProfile(): string | null {
+  return document.querySelector("a.phabricator-core-user-menu[href^='/p/']")?.getAttribute("href") ?? null;
+}
+
+/**
+ * Whether the page offers the viewer its edit action, by the action's path
+ * ("/maniphest/task/edit/12/"): Phorge shows it disabled to others. Other
+ * actions may start alike ("/maniphest/task/edit/form/…" creates a subtask).
+ */
+function editable(path: RegExp): boolean {
+  const actions = document.querySelectorAll(".phabricator-action-view:not(.phabricator-action-view-disabled) a[href]");
+  return Array.from(actions).some((action) => path.test(action.getAttribute("href")!));
+}
+
+/** The text a checkbox is in, if the viewer can edit it. */
 function entryOf(box: Element): Entry | null {
   const object = pageObject();
   const comment = box.closest(".transaction-comment");
   if (comment) {
-    const anchor = Number(comment.closest(".phui-timeline-shell")?.querySelector("a[name]")?.getAttribute("name"));
-    if (!object || !anchor) {
+    const shell = comment.closest(".phui-timeline-shell");
+    const anchor = Number(shell?.querySelector("a[name]")?.getAttribute("name"));
+    // Only its author can edit a comment.
+    const author = shell?.querySelector(".phui-timeline-title a[href^='/p/']")?.getAttribute("href");
+    if (!object || !anchor || !author || author !== viewerProfile()) {
       return null;
     }
     const monogram = `${object.type}${object.id}`;
@@ -141,7 +159,11 @@ function entryOf(box: Element): Entry | null {
       ? section.previousElementSibling.textContent?.trim()
       : null;
     const monogram = `${object.type}${object.id}`;
-    if (object.type === "T" && (!heading || heading === "Description")) {
+    if (
+      object.type === "T" &&
+      (!heading || heading === "Description") &&
+      editable(new RegExp(`^/maniphest/task/edit/${object.id}/$`))
+    ) {
       return fieldEntry(
         section,
         "the description",
@@ -152,7 +174,8 @@ function entryOf(box: Element): Entry | null {
         monogram,
       );
     }
-    if (object.type === "D" && heading === "Summary") {
+    const revision = object.type === "D" && editable(new RegExp(`^/differential/revision/edit/${object.id}/$`));
+    if (revision && heading === "Summary") {
       return fieldEntry(
         section,
         "the summary",
@@ -163,7 +186,7 @@ function entryOf(box: Element): Entry | null {
         monogram,
       );
     }
-    if (object.type === "D" && heading === "Test Plan") {
+    if (revision && heading === "Test Plan") {
       return fieldEntry(
         section,
         "the test plan",
@@ -177,7 +200,7 @@ function entryOf(box: Element): Entry | null {
     return null;
   }
   const page = box.closest(".phui-document-content-view");
-  if (page && location.pathname.startsWith("/w/")) {
+  if (page && location.pathname.startsWith("/w/") && editable(/^\/phriction\/edit\/\d+\/$/)) {
     const slug = decodeURIComponent(location.pathname.slice(3)) || "/";
     return {
       root: page,
@@ -354,7 +377,14 @@ async function save({ entry, changes, read, loaded }: Pending, leaving: boolean)
   } catch (error) {
     console.warn("Phizziwig: the checkboxes could not be saved", error);
     undo();
-    note(clicked[0].box, `The checkboxes could not be saved: you may not be allowed to edit ${entry.name}.`);
+    // No answer (offline, a timeout), or Phorge's refusal.
+    const unreached = error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError");
+    note(
+      clicked[0].box,
+      unreached
+        ? "The checkboxes could not be saved: Phorge did not answer. Check them again later."
+        : `The checkboxes could not be saved: Phorge refused to save ${entry.name}.`,
+    );
   } finally {
     clicked.forEach(({ box }) => box?.classList.remove("rme-saving", "rme-pending"));
   }
@@ -434,7 +464,9 @@ function watchLeave(): void {
     },
     true,
   );
-  // Reloading, closing, another address: the browser asks, which gives the time to save.
+  // Reloading, closing, another address: the browser asks first. Scripts are
+  // paused while it asks: staying, what waits is saved; leaving, only what
+  // needs no more reading (see save()).
   window.addEventListener("beforeunload", (event) => {
     if (pending.size || saving) {
       event.preventDefault();
