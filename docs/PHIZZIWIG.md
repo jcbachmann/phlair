@@ -206,7 +206,7 @@ nothing moves when the cursor moves.
 - The wand button's tooltip shows the version of the running build (and the build time of a development build).
 - **Feedback:** the speech bubble button opens a new task for feedback on Phlair (all its tools) in a new tab, with
   questions and the details that help (version, the tools on the page, page, browser); screenshots can be pasted into
-  it. _Settings → Phlair_ has the same button, also for users who have Phizziwig off. The administrator gives these
+  it. _Settings → Phlair_ has a button for the same form, also for users who have Phizziwig off. The administrator gives these
   tasks a project in _Config → Phlair_ (`phlair.feedback-project`, see [docs/PHORGE.md](PHORGE.md)); the extension
   and userscript take it from their build (`PHLAIR_FEEDBACK_PROJECT`, see [docs/PACKAGING.md](PACKAGING.md)).
 - **Pinned comment form** ("Pin Form on Screen"): its text scrolls inside it, so the row of "Add Action..." with the

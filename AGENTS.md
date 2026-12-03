@@ -193,6 +193,22 @@ _Settings → Phlair_, see `docs/PHORGE.md`).
   admin (Phizziwig, Phuture) the installed library takes their pages. Try things as alice, or set admin's tools back
   to Off/Default afterwards.
 
+## Before calling a change done
+
+Every item, also for a change that looks small; say which were skipped and why.
+
+1. **Tests** cover the change, and each new piece of logic was broken on purpose and caught (see below).
+2. **Look at it.** Tests check behavior, not looks: a settings box once passed its E2E test with its text and button
+   stuck to the box's edges. Take screenshots on the dev instance of every page and state the change touches, in
+   Chromium and Firefox, at desktop and phone width (Phorge's phone layout differs: header buttons show only their
+   icon), and compare them with Phorge's own pages around it: alignment, padding, wording, what a user sees first. Use
+   Phorge's components (`PHUIObjectBoxView` with buttons in its header, `PHUIPropertyListView`, `PHUIButtonView`,
+   the editor's toolbar buttons) rather than own markup, and Phorge's behavior (e.g. its buttons open in the same
+   tab). Show the screenshots to the maintainer with the result, and ask when unsure about a look.
+3. **Documentation** that users or administrators read (see Decisions).
+4. **Review**: subagents for larger changes (see below); for every change, `git diff --cached` and the message read
+   for data of organizations (see "This repository is public").
+
 ## Testing practice
 
 - Every test must be able to catch a real bug. New logic is checked by breaking it on purpose ("mutation checks",

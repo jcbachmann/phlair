@@ -17,7 +17,7 @@ and people lists, commits (audits). Lists of choices, like "Choose Subtype" when
 - **Kept in the browser:** snoozes belong to the browser they were made in. _Export snoozes_ and _Import snoozes…_ in
   the main menu's clock take them to another browser; an export of another Phorge is not imported (its `T12` is
   another task).
-- **Feedback:** _Give Feedback_ in _Settings → Phlair_ opens a new task for feedback on Phlair in a new tab, with the
+- **Feedback:** _Give Feedback_ in _Settings → Phlair_ opens a new task for feedback on Phlair, with the
   details that help (version, the tools you have on, browser); Phizziwig's toolbar has the same button.
 
 ![Snoozed tasks shown, and the snooze menu of a task](screenshots/phuture.png)

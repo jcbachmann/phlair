@@ -2,10 +2,12 @@
 
 /**
  * The settings of Phlair's tools (PhlairToolSetting), for users and in
- * Global Default Settings, where the administrator sets the defaults. Below
- * a user's own settings, a button opens a new task of feedback on Phlair,
- * also for users who have no tool on (or only Phuture, which has no
- * button of its own); Phizziwig's toolbar has the same (feedback.ts).
+ * Global Default Settings, where the administrator sets the defaults. Only
+ * on a user's own settings page, a box below them opens a new task of
+ * feedback on Phlair, also for users who have no tool on (or only Phuture,
+ * which has no button of its own); Phizziwig's toolbar has the same
+ * (feedback.ts). Its button opens the form in the same tab, as Phorge's
+ * buttons and links on settings pages do.
  */
 final class PhlairSettingsPanel
   extends PhabricatorEditEngineSettingsPanel {
@@ -35,35 +37,22 @@ final class PhlairSettingsPanel
     if (!$user || $user->getPHID() !== $viewer->getPHID()) {
       return null;
     }
-    // A link, not a PHUIButtonView, which has no target: the form opens in
-    // a new tab, as the toolbar's button opens it.
-    $button = phutil_tag(
-      'a',
-      array(
-        'href' => $this->newFeedbackURI(),
-        'target' => '_blank',
-        'rel' => 'noopener',
-        'class' => 'button button-grey has-icon phlair-feedback-button',
-      ),
-      array(
-        id(new PHUIIconView())->setIcon('fa-commenting-o'),
-        phutil_tag('div', array('class' => 'phui-button-text'),
-          pht('Give Feedback')),
-      ));
-    return $this->newBox(
-      pht('Feedback'),
-      phutil_tag(
-        'div',
-        array('class' => 'phui-box-padding-large'),
-        array(
-          phutil_tag(
-            'p',
-            array('class' => 'mmb'),
-            pht(
-              'Problems, questions or ideas for Phlair\'s tools: the button '.
-              'opens a new task in a new tab, with the details that help.')),
-          $button,
-        )));
+    // Phorge's parts for a box with an action: the button in its header, the
+    // text in a property list (which gives it the box's padding).
+    $button = id(new PHUIButtonView())
+      ->setTag('a')
+      ->setText(pht('Give Feedback'))
+      ->setIcon('fa-commenting-o')
+      ->setHref($this->newFeedbackURI())
+      // Its name on phones, where Phorge hides the text of header buttons.
+      ->setTitle(pht('Give Feedback'));
+    $text = id(new PHUIPropertyListView())
+      ->addTextContent(
+        pht(
+          'Problems, questions or ideas for Phlair? The button opens a new '.
+          'task for them, filled in with the version of Phlair, the tools '.
+          'you have on and your browser.'));
+    return $this->newBox(pht('Feedback'), $text, array($button));
   }
 
   /**
@@ -73,9 +62,12 @@ final class PhlairSettingsPanel
   private function newFeedbackURI() {
     $viewer = $this->getViewer();
     $request = $this->getController()->getRequest();
-    // The tools and options the user has on, e.g. "Phizziwig, OneDriphe".
-    $tools = array_map('ucfirst', PhlairToolSetting::getEnabledTools($viewer));
-    if (OneDripheSetting::isEnabledFor($viewer)) {
+    // The tools and options the user has on, e.g. "Phizziwig, OneDriphe"
+    // (OneDriphe works only with Phizziwig, as in the script).
+    $keys = PhlairToolSetting::getEnabledTools($viewer);
+    $tools = array_map('ucfirst', $keys);
+    $phizziwig = in_array(PhizziwigSetting::SETTINGKEY, $keys, true);
+    if ($phizziwig && OneDripheSetting::isEnabledFor($viewer)) {
       $tools[] = 'OneDriphe';
     }
     $description = implode(

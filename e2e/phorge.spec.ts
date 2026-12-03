@@ -274,9 +274,15 @@ test("the feedback buttons of the toolbar and the settings open a task with the 
     await expect(editor(page)).toBeVisible();
     return open(page.locator(".rme-feedback-button"));
   };
+  // In the settings, the box's button opens the form in the same tab, as Phorge's buttons do. At phone width,
+  // where Phorge shows only the button's icon: it still has its name.
   const fromSettings = async () => {
-    await page.goto("/settings/panel/phlair/");
-    return open(page.getByRole("link", { name: "Give Feedback" }));
+    const settings = await context.newPage();
+    await settings.setViewportSize({ width: 390, height: 844 });
+    await settings.goto("/settings/panel/phlair/");
+    await settings.getByRole("button", { name: "Give Feedback" }).click();
+    await settings.waitForURL(/\/maniphest\/task\/edit\/form\/default\//);
+    return settings;
   };
   const details = async (form: Page) =>
     (await form.locator('textarea[name="description"]').inputValue()).split("== Details ==")[1];
@@ -306,6 +312,20 @@ test("the feedback buttons of the toolbar and the settings open a task with the 
     expect(settings).toContain(`- Page: ${BASE_URL}/settings/user/alice/page/phlair/`);
     await Promise.all(forms.map((form) => form.close()));
 
+    // Every tool and option on: both name them all, in the same order.
+    await chooseSetting(page, PHUTURE, "On");
+    await chooseSetting(page, ONEDRIPHE, "On");
+    for (const form of [await fromToolbar(), await fromSettings()]) {
+      expect(await details(form)).toContain("\n- Tools: Phizziwig, Phuture, OneDriphe\n");
+      await form.close();
+    }
+    // Without Phizziwig, OneDriphe does nothing: the settings' button leaves it out.
+    await chooseSetting(page, PHIZZIWIG, "Off");
+    const withoutEditor = await fromSettings();
+    expect(await details(withoutEditor)).toContain("\n- Tools: Phuture\n");
+    await withoutEditor.close();
+    await chooseSetting(page, PHIZZIWIG, "On");
+
     // None chosen: no project.
     setDatabaseConfig(OPTION, undefined);
     for (const form of [await fromToolbar(), await fromSettings()]) {
@@ -314,14 +334,18 @@ test("the feedback buttons of the toolbar and the settings open a task with the 
     }
   } finally {
     setDatabaseConfig(OPTION, before);
+    await chooseSetting(page, PHIZZIWIG, "On");
+    await chooseSetting(page, PHUTURE, "Default (Off)");
+    await chooseSetting(page, ONEDRIPHE, "Default (Off)");
   }
 
-  // Not in Global Default Settings: feedback is the user's.
+  // Not in Global Default Settings: feedback is the user's own. (Nor on a bot's settings, which an administrator can
+  // edit; Phorge shows nobody else a person's settings.)
   const admin = await browser.newPage({ storageState: authFile("admin") });
   try {
     await admin.goto("/settings/builtin/global/page/phlair/");
     await expect(admin.getByRole("combobox", { name: PHIZZIWIG })).toBeVisible();
-    await expect(admin.getByRole("link", { name: "Give Feedback" })).toHaveCount(0);
+    await expect(admin.getByRole("button", { name: "Give Feedback" })).toHaveCount(0);
   } finally {
     await admin.close();
   }
