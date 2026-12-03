@@ -144,9 +144,7 @@ describe("local paths of SharePoint libraries", () => {
   });
 
   it("pastes Office's links for its apps as their URL", () => {
-    expect(sharePointToRemarkup(`ms-word:ofe|u|${LIBRARY}/Spec.docx`)).toBe(
-      `[[ ${LIBRARY}/Spec.docx | Spec.docx ]]`,
-    );
+    expect(sharePointToRemarkup(`ms-word:ofe|u|${LIBRARY}/Spec.docx`)).toBe(`[[ ${LIBRARY}/Spec.docx | Spec.docx ]]`);
     expect(sharePointToRemarkup(`ms-excel:ofv|u|${LIBRARY}/Budget.xlsx`)).toBe(
       `[[ ${LIBRARY}/Budget.xlsx | Budget.xlsx ]]`,
     );
