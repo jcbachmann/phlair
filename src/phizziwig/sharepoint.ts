@@ -123,7 +123,7 @@ export function sharePointLink(href: string): SharePointLink | null {
     const link = pathLink(url, segments.slice(2), kind === "folder");
     return link?.name ? link : { kind, site: siteOf(segments.slice(2)) };
   }
-  return { kind, site: siteOf(segments.slice(1)), desktop: desktopOf(kind, href) };
+  return { kind, site: siteOf(segments.slice(1)), desktop: desktopOf(kind, url) };
 }
 
 /**
@@ -163,7 +163,7 @@ function fileLink(url: URL, segments: string[], folder: boolean): SharePointLink
   const path = segments.slice(inSite, -1).join("/") || undefined;
   // A file's folder, if it is in one of the site (not the site itself).
   const folderUrl = !folder && path ? urlOf(segments.slice(0, -1)) + "/" : undefined;
-  return { kind, name, site: siteOf(segments), folder: path, fileUrl, folderUrl, desktop: desktopOf(kind, fileUrl) };
+  return { kind, name, site: siteOf(segments), folder: path, fileUrl, folderUrl, desktop: desktopOf(kind, new URL(fileUrl)) };
 }
 
 /** The site of a path: "sites/<name>/…" or "teams/<name>/…", or "OneDrive" for "personal/<user>/…". */
@@ -188,9 +188,12 @@ export function kindOfName(name: string): SharePointKind | undefined {
   return extension === undefined || /^\d+$/.test(extension) ? undefined : (EXTENSION_KINDS[extension] ?? "file");
 }
 
-function desktopOf(kind: SharePointKind, fileUrl: string): SharePointLink["desktop"] {
+/** How Office opens a file of a URL in its app: only over https, with the URL as parsed (encoded, no stray characters). */
+function desktopOf(kind: SharePointKind, url: URL): SharePointLink["desktop"] {
   const desktop = DESKTOP[kind];
-  return desktop && { app: desktop.app, uri: `${desktop.scheme}:ofe|u|${fileUrl}` };
+  return desktop && url.protocol === "https:"
+    ? { app: desktop.app, uri: `${desktop.scheme}:ofe|u|${url.href}` }
+    : undefined;
 }
 
 /** A segment of a URL's path, decoded; as it is where it is no valid encoding. */

@@ -14,7 +14,10 @@ const PRIVATE_V4: [number[], number][] = [
   [[127], 8],
   [[169, 254], 16],
   [[172, 16], 12],
+  [[192, 0, 0], 24],
   [[192, 168], 16],
+  [[198, 18], 15],
+  [[240], 4],
 ];
 
 /** Domains of local networks: mDNS, RFC 8375, and the usual intranet ones. */
@@ -42,8 +45,8 @@ export function isPrivateHost(hostname: string): boolean {
   }
   if (host.startsWith("[")) {
     const v6 = host.slice(1, -1);
-    // IPv4 in IPv6 ("::ffff:7f00:1" is 127.0.0.1).
-    const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v6);
+    // IPv4 in IPv6: mapped ("::ffff:7f00:1" is 127.0.0.1), compatible ("::7f00:1") and NAT64 ("64:ff9b::7f00:1").
+    const mapped = /^(?:::ffff:|::ffff:0:|::|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v6);
     if (mapped) {
       const [high, low] = [parseInt(mapped[1], 16), parseInt(mapped[2], 16)];
       return privateV4(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);

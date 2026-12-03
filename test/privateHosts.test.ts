@@ -11,7 +11,10 @@ describe("isPrivateHost", () => {
       "http://10.1.2.3/",
       "http://172.16.0.1/",
       "http://172.31.255.255/",
-      "http://192.168.10.10/",
+      "http://192.168.0.20/",
+      "http://198.18.0.1/",
+      "http://[::127.0.0.1]/",
+      "http://[64:ff9b::10.0.0.1]/",
       "http://169.254.169.254/latest/meta-data",
       "http://100.64.0.1/",
       "http://0.0.0.0/",
@@ -28,6 +31,8 @@ describe("isPrivateHost", () => {
       "http://100.128.0.1/",
       "http://[2001:db8::1]/",
       "http://[::ffff:8.8.8.8]/",
+      "http://[64:ff9b::8.8.8.8]/",
+      "http://198.20.0.1/",
     ]) {
       expect(isPrivateHost(host(url)), url).toBe(false);
     }

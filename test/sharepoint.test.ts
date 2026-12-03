@@ -16,10 +16,23 @@ import {
 } from "../src/phizziwig/sharePointLinks";
 import { chooseOptions } from "../src/tools";
 
+// jsdom has no scrollIntoView, which the menus use (dropdown.ts).
+Element.prototype.scrollIntoView ??= () => {};
+
 const SITE = "https://contoso.sharepoint.com";
 const SHARE = `${SITE}/:x:/s/Projects/EaB3c-Xy_Z?e=Ab12cd`;
 
 describe("sharePointLink", () => {
+  it("offers Office's apps only over https, with the URL as parsed", () => {
+    const file = "https://contoso.sharepoint.com/sites/Projects/Shared%20Documents/Budget.xlsx";
+    expect(sharePointLink(file)?.desktop).toEqual({ app: "Excel", uri: `ms-excel:ofe|u|${file}` });
+    expect(sharePointLink(file.replace("https:", "http:"))?.desktop).toBeUndefined();
+    const share = "https://contoso.sharepoint.com/:x:/s/Projects/EaB3c Xy";
+    expect(sharePointLink(share)?.desktop?.uri).toBe(
+      "ms-excel:ofe|u|https://contoso.sharepoint.com/:x:/s/Projects/EaB3c%20Xy",
+    );
+  });
+
   it("tells a sharing link's kind of file and site, not its name", () => {
     expect(sharePointLink(SHARE)).toEqual({
       kind: "excel",
