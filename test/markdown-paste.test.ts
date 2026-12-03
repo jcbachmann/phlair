@@ -55,12 +55,27 @@ describe("markdownToRemarkup", () => {
     );
   });
 
-  it("finds no emphasis in project tags and mentions", () => {
+  it("finds no emphasis in project tags, mentions and wiki links", () => {
     expect(
       markdownToRemarkup(
-        lines("# Plan", "", "- For #123_-_acme_-_widget_-_service and @a_b_c: _soon_", "- __Now__ (#x-__y__-z)"),
+        lines(
+          "# Plan",
+          "",
+          "- For #123_-_acme_-_widget_-_service and @a_b_c: _soon_",
+          "- __Now__ (#x-__y__-z)",
+          // A wiki page's path stays, emphasis after the link is converted.
+          "- [[ projects/456_-_acme_-_widget_lab/ ]] _then_ [[ a-__b__-c ]]",
+        ),
       ),
-    ).toBe(lines("= Plan", "", "- For #123_-_acme_-_widget_-_service and @a_b_c: //soon//", "- **Now** (#x-__y__-z)"));
+    ).toBe(
+      lines(
+        "= Plan",
+        "",
+        "- For #123_-_acme_-_widget_-_service and @a_b_c: //soon//",
+        "- **Now** (#x-__y__-z)",
+        "- [[ projects/456_-_acme_-_widget_lab/ ]] //then// [[ a-__b__-c ]]",
+      ),
+    );
   });
 
   it("leaves text that is not Markdown alone", () => {
@@ -68,7 +83,7 @@ describe("markdownToRemarkup", () => {
     expect(markdownToRemarkup("Just a sentence with *stars*.")).toBeNull();
   });
 
-  it("leaves remarkup copied from Phorge alone: code options, replies, file embeds", () => {
+  it("leaves remarkup copied from Phorge alone: code options, replies, embeds, named links", () => {
     for (const text of [
       lines("> ```lang=bash", "> test", "> ```"),
       lines("> - item", "> ```name=x.sh, lang=bash", "> a", "> ```", "> __underlined__"),
@@ -82,6 +97,8 @@ describe("markdownToRemarkup", () => {
         "| Phabricator  | #123_-_acme_-_widget_-_service_contract",
         "| Timetracking | [[https://example.com/de_DE/project_details?project=124|123 - Acme - Service contract]]",
       ),
+      // Quick links of a task: a task's card is remarkup too.
+      lines("Quicklinks:", "[[ projects/456_-_acme_-_widget_lab/ ]]", "{T12}", "#456_-_acme_-_widget_lab"),
     ]) {
       expect(markdownToRemarkup(text), text).toBeNull();
     }
