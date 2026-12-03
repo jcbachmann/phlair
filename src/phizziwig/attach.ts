@@ -314,7 +314,7 @@ class LiveEditor {
     });
     this.bar.querySelector(".rme-toggle")?.after(help);
     const feedback = toolbarButton({
-      title: "Feedback on the editor: a new task, in a new tab",
+      title: "Feedback on Phlair: a new task, in a new tab",
       icon: "fa-commenting-o",
       className: "remarkup-assist-right rme-own rme-feedback-button",
       run: () => window.open(feedbackUrl(), "_blank", "noopener"),

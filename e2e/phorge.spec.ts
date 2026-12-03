@@ -7,8 +7,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
-import { authFile, phabricatorExec } from "./env";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { authFile, BASE_URL, phabricatorExec } from "./env";
 import { conduit, editor, imageSite, pasteInCell, textarea } from "./helpers";
 
 // The tests change alice's setting and the instance's configuration: one at a time, in one browser.
@@ -50,9 +50,19 @@ function databaseConfig(option: string): unknown {
 
 function setDatabaseConfig(option: string, value: unknown): void {
   if (value === undefined || value === null) {
-    phabricatorExec(["bin/config", "delete", "--database", option]);
+    // Deleting an option that is not in the database fails.
+    if (databaseConfig(option) != null) {
+      phabricatorExec(["bin/config", "delete", "--database", option]);
+    }
   } else {
-    phabricatorExec(["bin/config", "set", "--database", option, JSON.stringify(value)]);
+    // bin/config takes a string option's value as it is, others as JSON.
+    phabricatorExec([
+      "bin/config",
+      "set",
+      "--database",
+      option,
+      typeof value === "string" ? value : JSON.stringify(value),
+    ]);
   }
 }
 
@@ -243,6 +253,78 @@ test("the server downloads nothing the outbound blacklist keeps out, nor what is
   // The dev instance keeps out link-local addresses (dev/phorge/entrypoint.sh), like cloud metadata.
   await expect(download("http://169.254.169.254/latest/meta-data/")).rejects.toThrow(/blacklist/i);
   await expect(download("file:///etc/passwd")).rejects.toThrow(/protocol/i);
+});
+
+test("the feedback buttons of the toolbar and the settings open a task with the administrator's project", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const OPTION = "phlair.feedback-project";
+  const before = databaseConfig(OPTION);
+  const open = async (button: Locator) => {
+    const opened = context.waitForEvent("page");
+    await button.click();
+    const form = await opened;
+    await form.waitForLoadState();
+    return form;
+  };
+  const fromToolbar = async () => {
+    await newWikiPage(page);
+    await expect(editor(page)).toBeVisible();
+    return open(page.locator(".rme-feedback-button"));
+  };
+  const fromSettings = async () => {
+    await page.goto("/settings/panel/phlair/");
+    return open(page.getByRole("link", { name: "Give Feedback" }));
+  };
+  const details = async (form: Page) =>
+    (await form.locator('textarea[name="description"]').inputValue()).split("== Details ==")[1];
+  try {
+    // Refused: with "#", more than one.
+    for (const invalid of ["#demo_project", "demo_project, phlair", "demo project"]) {
+      expect(() => setDatabaseConfig(OPTION, invalid), invalid).toThrow();
+    }
+    setDatabaseConfig(OPTION, "demo_project");
+    const forms = [await fromToolbar(), await fromSettings()];
+    for (const form of forms) {
+      await expect(form.locator('input[name="title"]')).toHaveValue("Phlair feedback: ");
+      await expect(form.locator(".jx-tokenizer-token", { hasText: "Demo Project" })).toBeVisible();
+      expect(await form.locator('textarea[name="description"]').inputValue()).toContain("What did you do");
+    }
+    // The same details: the version of the script (a development build adds its time in the toolbar only),
+    // alice's tools, and each its page.
+    const [toolbar, settings] = await Promise.all(forms.map(details));
+    const version = /\n- Phlair: (\d+\.\d+\.\d+\.\d+ \([^)]*\)).*\(phorge\)\n/;
+    expect(toolbar.match(version)?.[1]).toBeTruthy();
+    expect(settings.match(version)?.[1]).toBe(toolbar.match(version)?.[1]);
+    for (const text of [toolbar, settings]) {
+      expect(text).toContain("\n- Tools: Phizziwig\n");
+      expect(text).toContain(`\n- Browser: ${await page.evaluate(() => navigator.userAgent)}`);
+    }
+    expect(toolbar).toContain("/phriction/edit/?slug=e2e-installed-");
+    expect(settings).toContain(`- Page: ${BASE_URL}/settings/user/alice/page/phlair/`);
+    await Promise.all(forms.map((form) => form.close()));
+
+    // None chosen: no project.
+    setDatabaseConfig(OPTION, undefined);
+    for (const form of [await fromToolbar(), await fromSettings()]) {
+      expect(new URL(form.url()).searchParams.has("projects")).toBe(false);
+      await form.close();
+    }
+  } finally {
+    setDatabaseConfig(OPTION, before);
+  }
+
+  // Not in Global Default Settings: feedback is the user's.
+  const admin = await browser.newPage({ storageState: authFile("admin") });
+  try {
+    await admin.goto("/settings/builtin/global/page/phlair/");
+    await expect(admin.getByRole("combobox", { name: PHIZZIWIG })).toBeVisible();
+    await expect(admin.getByRole("link", { name: "Give Feedback" })).toHaveCount(0);
+  } finally {
+    await admin.close();
+  }
 });
 
 test("the administrator's list of SharePoint libraries makes links of their local paths pasted alone", async ({

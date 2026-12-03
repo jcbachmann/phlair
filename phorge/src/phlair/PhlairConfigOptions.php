@@ -5,13 +5,15 @@
  * sync or mount, by the names of their local folders, so that Phizziwig makes
  * links to SharePoint of local paths pasted alone
  * (src/phizziwig/localPaths.ts); and the SharePoint hosts whose links offer
- * OneDriphe (src/phizziwig/sharePointLinks.ts). PhlairMainMenuBarExtension
- * passes them to the script.
+ * OneDriphe (src/phizziwig/sharePointLinks.ts); and the project of feedback
+ * tasks (src/phizziwig/feedback.ts). PhlairMainMenuBarExtension passes them
+ * to the script.
  */
 final class PhlairConfigOptions extends PhabricatorApplicationConfigOptions {
 
   const SHAREPOINT_FOLDERS = 'phlair.sharepoint-folders';
   const ONEDRIPHE_HOSTS = 'phlair.onedriphe-hosts';
+  const FEEDBACK_PROJECT = 'phlair.feedback-project';
 
   /** A host of SharePoint: of a tenant's sites, or its OneDrives ("-my"). */
   const HOST = '(^[a-z0-9-]+\.sharepoint\.com$)D';
@@ -79,6 +81,15 @@ final class PhlairConfigOptions extends PhabricatorApplicationConfigOptions {
         ->addExample(
           "contoso.sharepoint.com\ncontoso-my.sharepoint.com",
           pht('The sites and OneDrives of a tenant')),
+      $this->newOption(self::FEEDBACK_PROJECT, 'string', null)
+        ->setSummary(pht('The project of feedback tasks.'))
+        ->setDescription(
+          pht(
+            "The feedback buttons (in Phizziwig's toolbar and in Settings → ".
+            "Phlair) open the form for a new task of feedback on Phlair, ".
+            "with this project (its hashtag, without \"#\"). Empty: no ".
+            "project."))
+        ->addExample('phlair', pht('The project with the hashtag #phlair')),
     );
   }
 
@@ -92,6 +103,13 @@ final class PhlairConfigOptions extends PhabricatorApplicationConfigOptions {
             pht('"%s" is not a host of SharePoint.', $host));
         }
       }
+    }
+    // Empty: none.
+    if ($option->getKey() === self::FEEDBACK_PROJECT &&
+        $value !== null && $value !== '' &&
+        !preg_match('(^[^\s#,]+$)D', $value)) {
+      throw new PhabricatorConfigValidationException(
+        pht('"%s" is not the hashtag of a project, without "#".', $value));
     }
     if ($option->getKey() !== self::SHAREPOINT_FOLDERS) {
       return;

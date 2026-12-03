@@ -4814,7 +4814,10 @@ test.describe("the comment form on a phone", () => {
 });
 
 test.describe("feedback", () => {
-  test("the feedback button opens a new task for feedback, with the details filled in", async ({ page, context }) => {
+  test("the feedback button opens a new task for feedback on Phlair, with the details filled in", async ({
+    page,
+    context,
+  }) => {
     await openNewWikiPage(page, "Feedback");
     const opened = context.waitForEvent("page");
     await page.locator(".rme-feedback-button").click();
@@ -4822,18 +4825,20 @@ test.describe("feedback", () => {
     await form.waitForLoadState();
     await addPhlair(form);
     expect(form.url()).toContain("/maniphest/task/edit/form/default/");
-    await expect(form.locator('input[name="title"]')).toHaveValue("Phizziwig feedback: ");
+    await expect(form.locator('input[name="title"]')).toHaveValue("Phlair feedback: ");
     const description = await form.locator('textarea[name="description"]').inputValue();
     expect(description).toContain("What did you do, what happened");
     expect(description).toContain("== Details ==");
     expect(description).toContain(`- Page: ${page.url()}`);
-    expect(description).toMatch(/- Editor: Phizziwig \S+/);
+    expect(description).toMatch(/- Phlair: \S+/);
+    // The userscript runs every tool and option.
+    expect(description).toContain("- Tools: Phizziwig, Phuture, OneDriphe");
     // The editor is on there: screenshots can be pasted. Sent, it is a task.
     await expect(form.locator(".rme-editor")).toHaveCount(1);
-    await form.locator('input[name="title"]').fill("Phizziwig feedback: the e2e test");
+    await form.locator('input[name="title"]').fill("Phlair feedback: the e2e test");
     await form.getByRole("button", { name: "Create New Task" }).click();
     await expect(form).toHaveURL(/\/T\d+$/);
-    await expect(form.locator(".phui-header-header").first()).toContainText("Phizziwig feedback: the e2e test");
+    await expect(form.locator(".phui-header-header").first()).toContainText("Phlair feedback: the e2e test");
   });
 });
 

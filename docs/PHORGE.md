@@ -6,7 +6,7 @@ Phlair comes as a Phorge library (`phorge/` in this repository) that the server 
 | Part                                    | Class                                              | Does                                                                      |
 | --------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- |
 | A setting per tool (On, Off)            | `PhizziwigSetting`, `PhutureSetting`               | Per user; Phorge adds _Default_, which follows the default.               |
-| Settings panel, also in global defaults | `PhlairSettingsPanel`                              | Users choose in _Settings → Phlair_.                                      |
+| Settings panel, also in global defaults | `PhlairSettingsPanel`                              | Users choose in _Settings → Phlair_, and give feedback there.             |
 | Loads the tools                         | `PhlairMainMenuBarExtension`                       | Starts `rsrc/phlair.js` on every page with the tools the user has on.     |
 | The script                              | `PhlairCelerityResources`                          | Serves `rsrc/phlair.js` through Celerity (cached, versioned URLs).        |
 | Images of pasted text from other sites  | `PhizziwigDownloadConduitAPIMethod`                | `phizziwig.download`: the server downloads and stores the image.          |
@@ -15,6 +15,7 @@ Phlair comes as a Phorge library (`phorge/` in this repository) that the server 
 | OneDriphe's installers and uninstaller  | `PhlairApplication`, `OneDripheDownloadController` | Downloads in `/phlair/onedriphe/`, linked from the setting.               |
 | Local paths of SharePoint libraries     | `PhlairConfigOptions`                              | _Config → Phlair_: the libraries' folders, for links of pasted paths.     |
 | OneDriphe for the company's links only  | `PhlairConfigOptions`                              | _Config → Phlair_: the SharePoint hosts whose links offer "In Explorer".  |
+| The project of feedback tasks           | `PhlairConfigOptions`                              | _Config → Phlair_: the project of tasks of the feedback buttons.          |
 
 A new tool is a new subclass of `PhlairToolSetting`, whose key names the tool in the script (`src/tools.ts`). An
 option of a tool is a setting of the panel of its own, which `PhlairMainMenuBarExtension` passes to the script
@@ -62,7 +63,8 @@ load the new version right away.
   own choice. Phizziwig's wand button in the remarkup toolbar switches to the plain text field for the page only.
 - **Nobody:** remove the library from `load-libraries`. The stored settings stay and apply again if it is added back.
   Options set in _Config → Phlair_ then show as Phorge's setup issue "unknown config key"; delete them first:
-  `bin/config delete --database phlair.sharepoint-folders` and `bin/config delete --database phlair.onedriphe-hosts`.
+  `bin/config delete --database phlair.sharepoint-folders`, `bin/config delete --database phlair.onedriphe-hosts` and
+  `bin/config delete --database phlair.feedback-project`.
 
 ## Images of pasted text
 

@@ -2,6 +2,7 @@
 // Phorge library: starts the tools of Phlair.
 
 import { startPhizziwig } from "./phizziwig";
+import { chooseFeedbackProject } from "./phizziwig/feedback";
 import { chooseSharePointFolders } from "./phizziwig/localPaths";
 import { chooseOneDripheHosts } from "./phizziwig/sharePointLinks";
 import { startPhuture } from "./phuture";
@@ -30,13 +31,20 @@ function start(tools: Tool[]): void {
 
 if (__TARGET__ === "phorge") {
   // The library's main menu extension starts it with the tools the user has on, their options, and the
-  // configuration's SharePoint libraries and the hosts of OneDriphe's links.
+  // configuration's SharePoint libraries, the hosts of OneDriphe's links and the project of feedback tasks.
   JX.behavior(
     "phlair",
-    (config: { tools: Tool[]; options?: Partial<Options>; sharePointFolders?: unknown; oneDripheHosts?: unknown }) => {
+    (config: {
+      tools: Tool[];
+      options?: Partial<Options>;
+      sharePointFolders?: unknown;
+      oneDripheHosts?: unknown;
+      feedbackProject?: unknown;
+    }) => {
       chooseOptions(config.options ?? {});
       chooseSharePointFolders(config.sharePointFolders);
       chooseOneDripheHosts(config.oneDripheHosts);
+      chooseFeedbackProject(config.feedbackProject);
       start(config.tools);
     },
   );

@@ -19,13 +19,16 @@ final class PhlairMainMenuBarExtension
         'onedriphe' => OneDripheSetting::isEnabledFor($viewer),
       );
       $config = array('tools' => $tools, 'options' => $options);
-      // Phizziwig's libraries for pasted local paths, and the hosts of
-      // OneDriphe's links (PhlairConfigOptions).
+      // Phizziwig's libraries for pasted local paths, the hosts of
+      // OneDriphe's links and the project of feedback tasks
+      // (PhlairConfigOptions).
       if (in_array(PhizziwigSetting::SETTINGKEY, $tools, true)) {
         $config['sharePointFolders'] = (object)PhabricatorEnv::getEnvConfig(
           PhlairConfigOptions::SHAREPOINT_FOLDERS);
         $config['oneDripheHosts'] = PhabricatorEnv::getEnvConfig(
           PhlairConfigOptions::ONEDRIPHE_HOSTS);
+        $config['feedbackProject'] = PhabricatorEnv::getEnvConfig(
+          PhlairConfigOptions::FEEDBACK_PROJECT);
       }
       Javelin::initBehavior('phlair', $config, 'phlair');
     }
