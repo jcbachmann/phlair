@@ -28,7 +28,7 @@ const WIKI = /\[\[([^\]\n]+?)\]\]/g;
 const MARKDOWN = /\[([^[\]\n]+)\]\(([^()\s]*[/@][^()\s]*)\)/g;
 
 /** The links of a line of text, with offsets in the line. */
-export function findLinks(line: string): Link[] {
+function findLinks(line: string): Link[] {
   const links: Link[] = [];
   const add = (match: RegExpMatchArray, target: string, text: string | null, form: Link["form"]) => {
     const from = match.index!;

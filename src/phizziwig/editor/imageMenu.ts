@@ -2,6 +2,7 @@
 // without knowing the "{F123, size=full, layout=right}" syntax. It uses the
 // markup of Phorge's dropdown menus, so it looks like them.
 
+import { eventElement } from "../html";
 import { EditorSelection } from "@codemirror/state";
 import { type EditorView, keymap, ViewPlugin } from "@codemirror/view";
 import { type Embed, findEmbeds, formatEmbed, getOption, setOption } from "../embed";
@@ -140,9 +141,9 @@ export const imageMenu = ViewPlugin.define((view) => {
     }
   };
   const onClick = (event: MouseEvent) => {
-    const target = event.target as Element;
-    const preview = target.closest?.<HTMLElement>(".rme-image-preview");
-    if (!preview || event.button !== 0 || !view.contentDOM.contains(preview)) {
+    const target = eventElement(event);
+    const preview = target?.closest<HTMLElement>(".rme-image-preview");
+    if (!target || !preview || event.button !== 0 || !view.contentDOM.contains(preview)) {
       return;
     }
     if (event.ctrlKey || event.metaKey) {
@@ -190,7 +191,7 @@ export const imageMenu = ViewPlugin.define((view) => {
     shownFor = null;
   };
   const onMouseOver = (event: MouseEvent) => {
-    const image = (event.target as Element).closest?.<HTMLAnchorElement>("a[data-rme-file]");
+    const image = eventElement(event)?.closest<HTMLAnchorElement>("a[data-rme-file]");
     if (!image || image === shownFor) {
       return;
     }

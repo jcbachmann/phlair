@@ -47,9 +47,13 @@ import { keepsFocus, setFocused } from "./focus";
 import { knownHeight, LINE_HEIGHT, rememberHeight } from "./heights";
 import { openLinkOnModClick } from "./openLink";
 import { storedChoice } from "../../storage";
-import { parseHtml, setHtml } from "../html";
+import { eventElement, parseHtml, setHtml } from "../html";
 
-/** What the editor of a table cell needs of the editor of the text, which it can not import (see attach.ts). */
+/**
+ * What the editor of a table cell needs of the editor of the text, which it
+ * can not import: they import this module (inlinePreview.ts → livePreview.ts
+ * → tableEditor.ts). attach.ts gives it.
+ */
 export interface CellSupport {
   /** The extensions of a cell's editor (live preview, autocomplete, insert menu, shortcuts), for the editor of the text. */
   extensions(main: EditorView): Extension;
@@ -92,22 +96,35 @@ export const tableModeField = StateField.define<TableMode>({
   },
 });
 
-interface TableDom extends HTMLElement {
-  /** The source text of the table, as of the last update; in a quote, without the quote's markers. */
-  rmeText?: string;
-  rmeHtml?: string;
-  /** In a quote, the markers of each of its lines (livePreview.ts). */
-  rmePrefixes?: string[];
+/**
+ * What a table widget shows: its source text (in a quote, without the
+ * quote's markers), its HTML once rendered, and in a quote the markers of
+ * each of its lines (livePreview.ts), by the widget's element.
+ */
+interface TableState {
+  text: string;
+  html?: string;
+  prefixes: string[];
+}
+
+const tableStates = new WeakMap<HTMLElement, TableState>();
+
+function tableState(dom: HTMLElement): TableState {
+  let state = tableStates.get(dom);
+  if (!state) {
+    tableStates.set(dom, (state = { text: "", prefixes: [] }));
+  }
+  return state;
 }
 
 /** A table's new text as it goes into the document: in a quote, each line with the quote's markers. */
-function sourceOf(dom: TableDom, text: string): string {
-  return withMarkers(text, dom.rmePrefixes ?? []);
+function sourceOf(dom: HTMLElement, text: string): string {
+  return withMarkers(text, tableState(dom).prefixes);
 }
 
 /** How long the table's source is in the document, with the markers of its lines. */
-function sourceLength(dom: TableDom): number {
-  return sourceOf(dom, dom.rmeText ?? "").length;
+function sourceLength(dom: HTMLElement): number {
+  return sourceOf(dom, tableState(dom).text).length;
 }
 
 /**
@@ -119,7 +136,7 @@ function sourceLength(dom: TableDom): number {
 const cellEditors = new WeakMap<HTMLElement, EditorView>();
 
 /** The cell being edited, if any. */
-let editedCell: { dom: TableDom; cell: HTMLElement } | null = null;
+let editedCell: { dom: HTMLElement; cell: HTMLElement } | null = null;
 
 /**
  * Whether an event happened in a cell's editor. By the path of the event when
@@ -190,7 +207,7 @@ const closeLinks = EditorView.inputHandler.of((view, from, to, text) => {
 /** Starts the editor of a cell, and puts its cursor at a place or where the mouse is. */
 function editCell(
   view: EditorView,
-  dom: TableDom,
+  dom: HTMLElement,
   cell: HTMLElement,
   where: "start" | "end" | "all" | { x: number; y: number },
 ): void {
@@ -205,7 +222,7 @@ function editCell(
   let editor = cellEditors.get(cell);
   if (!editor) {
     const { row, col } = positionOf(cell);
-    const source = parseTable(dom.rmeText ?? "").rows[row]?.cells[col] ?? "";
+    const source = parseTable(tableState(dom).text).rows[row]?.cells[col] ?? "";
     delete cell.dataset.written;
     cell.replaceChildren();
     const support = view.state.facet(cellSupport);
@@ -323,11 +340,13 @@ function editCell(
 
 /** Updates the live preview of the cell being edited, e.g. when renderings arrive. */
 export function refreshCellEditor(): void {
-  cellEditors.get(editedCell?.cell as HTMLElement)?.dispatch({});
+  if (editedCell) {
+    cellEditors.get(editedCell.cell)?.dispatch({});
+  }
 }
 
 /** Ends the editor of a cell: it shows rendered again. */
-function stopEditing(dom: TableDom, cell: HTMLElement): void {
+function stopEditing(dom: HTMLElement, cell: HTMLElement): void {
   const editor = cellEditors.get(cell);
   if (!editor) {
     return;
@@ -352,15 +371,15 @@ function stopEditing(dom: TableDom, cell: HTMLElement): void {
   }).flat();
   editor.destroy();
   const { row, col } = positionOf(cell);
-  const source = parseTable(dom.rmeText ?? "").rows[row]?.cells[col];
-  if (source !== undefined && !dom.rmeHtml) {
+  const source = parseTable(tableState(dom).text).rows[row]?.cells[col];
+  if (source !== undefined && !tableState(dom).html) {
     cell.replaceChildren(...shown);
     cell.dataset.source = source;
   } else {
     delete cell.dataset.source;
     cell.textContent = "";
   }
-  sync(dom, dom.rmeText ?? "", dom.rmeHtml);
+  sync(dom, tableState(dom).text, tableState(dom).html);
 }
 
 /** The cell the user is typing in; updates must not overwrite its text. */
@@ -382,9 +401,8 @@ function shownRows(table: Table): number[] {
   return table.rows.flatMap((row, i) => (row.separator ? [] : [i]));
 }
 
-function sync(dom: TableDom, text: string, html: string | undefined): void {
-  dom.rmeText = text;
-  dom.rmeHtml = html;
+function sync(dom: HTMLElement, text: string, html: string | undefined): void {
+  Object.assign(tableState(dom), { text, html });
   const table = parseTable(text);
   const columns = columnCount(table);
   const rows = shownRows(table);
@@ -471,8 +489,8 @@ function cellCaret(cell: HTMLElement): number | null {
 }
 
 /** The table widgets of the editor whose table starts at a position. */
-function tableDomAt(view: EditorView, from: number): TableDom | null {
-  for (const dom of Array.from(view.contentDOM.querySelectorAll<TableDom>(".rme-table-editor"))) {
+function tableDomAt(view: EditorView, from: number): HTMLElement | null {
+  for (const dom of Array.from(view.contentDOM.querySelectorAll<HTMLElement>(".rme-table-editor"))) {
     if (view.posAtDOM(dom) === from) {
       return dom;
     }
@@ -511,14 +529,14 @@ export function editCellAt(view: EditorView, from: number, row: number, col: num
 /** Moves into a table from the line above (first row) or below (last row). */
 export function enterTable(view: EditorView, from: number, fromAbove: boolean): void {
   const dom = tableDomAt(view, from);
-  const rows = dom ? shownRows(parseTable(dom.rmeText ?? "")) : [];
+  const rows = dom ? shownRows(parseTable(tableState(dom).text)) : [];
   if (rows.length) {
     focusCell(view, from, fromAbove ? rows[0] : rows[rows.length - 1], 0, "start");
   }
 }
 
 /** Puts the text cursor before or after the table. */
-function leave(view: EditorView, dom: TableDom, down: boolean): void {
+function leave(view: EditorView, dom: HTMLElement, down: boolean): void {
   const from = view.posAtDOM(dom);
   const to = from + sourceLength(dom);
   const { doc } = view.state;
@@ -528,17 +546,17 @@ function leave(view: EditorView, dom: TableDom, down: boolean): void {
   const first = doc.lineAt(from);
   if (!down && first.from === 0) {
     // The table starts the text: continue in a new paragraph before it (in a quote, in the quote).
-    openLineAbove(view, 0, markersOf(dom.rmePrefixes ?? [], 0));
+    openLineAbove(view, 0, markersOf(tableState(dom).prefixes, 0));
   } else if (!down) {
     view.dispatch({ selection: { anchor: first.from - 1 }, scrollIntoView: true });
   } else if (to < doc.length) {
     // In a quote, after the markers of the next line, where its text starts.
     const next = doc.lineAt(to + 1);
-    const markers = dom.rmePrefixes?.length ? (QUOTE_MARKERS.exec(next.text)?.[0].length ?? 0) : 0;
+    const markers = tableState(dom).prefixes.length ? (QUOTE_MARKERS.exec(next.text)?.[0].length ?? 0) : 0;
     view.dispatch({ selection: { anchor: next.from + markers }, scrollIntoView: true });
   } else {
     // The table ends the text: continue in a new paragraph after it (in a quote, in the quote).
-    const prefix = markersOf(dom.rmePrefixes ?? [], Infinity);
+    const prefix = markersOf(tableState(dom).prefixes, Infinity);
     const insert = `\n${prefix.trimEnd()}\n${prefix}`;
     view.dispatch({ changes: { from: to, insert }, selection: { anchor: to + insert.length }, scrollIntoView: true });
   }
@@ -560,7 +578,7 @@ export function openLineAbove(view: EditorView, from: number, marker: string): v
 }
 
 /** Applies a table operation and focuses the cell the cursor of the edit is in. */
-function apply(view: EditorView, dom: TableDom, edit: Edit | null, original: Table): void {
+function apply(view: EditorView, dom: HTMLElement, edit: Edit | null, original: Table): void {
   if (!edit || !view.state.facet(EditorView.editable)) {
     return;
   }
@@ -577,30 +595,30 @@ function apply(view: EditorView, dom: TableDom, edit: Edit | null, original: Tab
 /** Runs a table operation on the focused cell; false if no cell of the editor is focused. */
 export function runOnFocusedCell(view: EditorView, operation: (table: Table, at: CellPos) => Edit | null): boolean {
   const cell = focusedCell(view);
-  const dom = cell?.closest<TableDom>(".rme-table-editor");
+  const dom = cell?.closest<HTMLElement>(".rme-table-editor");
   if (!cell || !dom) {
     return false;
   }
-  const table = parseTable(dom.rmeText ?? "");
+  const table = parseTable(tableState(dom).text);
   const { row, col } = positionOf(cell);
   apply(view, dom, operation(table, { row, col, offset: 0 }), table);
   return true;
 }
 
 /** Where a cell's row starts in the document, with the row's text and the cell's range in it. */
-function cellLocation(view: EditorView, dom: TableDom, cell: HTMLElement) {
+function cellLocation(view: EditorView, dom: HTMLElement, cell: HTMLElement) {
   const { row, col } = positionOf(cell);
-  const lines = (dom.rmeText ?? "").split("\n");
+  const lines = tableState(dom).text.split("\n");
   const tableFrom = view.posAtDOM(dom);
   const start = lines.slice(0, row).reduce((n, line) => n + line.length + 1, 0);
-  const lineFrom = tableFrom + offsetWithMarkers(dom.rmeText ?? "", dom.rmePrefixes ?? [], start);
+  const lineFrom = tableFrom + offsetWithMarkers(tableState(dom).text, tableState(dom).prefixes, start);
   return { row, col, tableFrom, lineFrom, line: lines[row], range: cellRange(lines[row], col) };
 }
 
 /** Writes the text of a cell into the source, changing only that cell. */
 function onInput(
   view: EditorView,
-  dom: TableDom,
+  dom: HTMLElement,
   cell: HTMLElement,
   typed: string,
   pasted = false,
@@ -608,7 +626,7 @@ function onInput(
 ): void {
   // Firefox may type a space as a no-break space; the source gets a space.
   const value = typed.replace(/\u00a0/g, " ");
-  const text = dom.rmeText ?? "";
+  const text = tableState(dom).text;
   const { row, col, tableFrom: from, lineFrom, line, range } = cellLocation(view, dom, cell);
   typingCell = cell;
   try {
@@ -658,10 +676,10 @@ function onInput(
  * Below the cell's menus (autocomplete, insert menu) and shortcuts; above its
  * own cursor movement, which ← and → at the ends of the cell leave to these.
  */
-function tableKeys(view: EditorView, dom: TableDom, cell: HTMLElement): KeyBinding[] {
+function tableKeys(view: EditorView, dom: HTMLElement, cell: HTMLElement): KeyBinding[] {
   /** Runs a command with the table as it is now and the cell's place in it. */
   const at = (run: (table: Table, here: CellPos, rows: number[], shown: number) => boolean) => (): boolean => {
-    const table = parseTable(dom.rmeText ?? "");
+    const table = parseTable(tableState(dom).text);
     const { row, col } = positionOf(cell);
     const rows = shownRows(table);
     return run(table, { row, col, offset: 0 }, rows, rows.indexOf(row));
@@ -767,7 +785,7 @@ function tableKeys(view: EditorView, dom: TableDom, cell: HTMLElement): KeyBindi
  * border: on the left border between rows, on the top border between
  * columns. A click inserts a row or column there.
  */
-function insertHandles(view: EditorView, dom: TableDom): void {
+function insertHandles(view: EditorView, dom: HTMLElement): void {
   const handle = (kind: "row" | "column") => {
     const button = document.createElement("a");
     button.href = "#";
@@ -788,7 +806,7 @@ function insertHandles(view: EditorView, dom: TableDom): void {
   const NEAR = 8;
 
   dom.addEventListener("mousemove", (event) => {
-    if ((event.target as Element).closest(".rme-table-insert")) {
+    if (eventElement(event)?.closest(".rme-table-insert")) {
       return;
     }
     const table = dom.querySelector("table")!.getBoundingClientRect();
@@ -828,14 +846,14 @@ function insertHandles(view: EditorView, dom: TableDom): void {
   rowHandle.addEventListener("click", (event) => {
     event.preventDefault();
     if (rowAt) {
-      const table = parseTable(dom.rmeText ?? "");
+      const table = parseTable(tableState(dom).text);
       apply(view, dom, insertRow(table, { row: rowAt.row, col: 0, offset: 0 }, rowAt.below), table);
     }
   });
   columnHandle.addEventListener("click", (event) => {
     event.preventDefault();
     if (columnAt) {
-      const table = parseTable(dom.rmeText ?? "");
+      const table = parseTable(tableState(dom).text);
       const first = shownRows(table)[0] ?? 0;
       apply(view, dom, insertColumn(table, { row: first, col: columnAt.col, offset: 0 }, columnAt.right), table);
     }
@@ -866,8 +884,8 @@ export class TableWidget extends WidgetType {
 
   override updateDOM(dom: HTMLElement): boolean {
     dom.className = this.className();
-    (dom as TableDom).rmePrefixes = [...this.prefixes];
-    sync(dom as TableDom, this.text, this.html);
+    tableState(dom).prefixes = [...this.prefixes];
+    sync(dom, this.text, this.html);
     return true;
   }
 
@@ -895,9 +913,9 @@ export class TableWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const dom = document.createElement("div") as TableDom;
+    const dom = document.createElement("div");
     dom.className = this.className();
-    dom.rmePrefixes = [...this.prefixes];
+    tableState(dom).prefixes = [...this.prefixes];
     rememberHeight(`table:${this.text}`, dom);
     const wrap = document.createElement("div");
     wrap.className = "remarkup-table-wrap";
@@ -943,7 +961,7 @@ export class TableWidget extends WidgetType {
       }
     });
     dom.addEventListener("mousedown", (event) => {
-      if (event.button !== 0 || (event.target as Element).closest(".rme-table-insert") || inCellEditor(event)) {
+      if (event.button !== 0 || eventElement(event)?.closest(".rme-table-insert") || inCellEditor(event)) {
         return;
       }
       const clicked = cellOf(event);
@@ -1009,7 +1027,7 @@ function uploadToCell(view: EditorView, cell: HTMLElement, files: File[]): Promi
  * (in the source, which shows in the cell being edited).
  */
 function selectCellInTextarea(view: EditorView, cell: HTMLElement): void {
-  const dom = cell.closest<TableDom>(".rme-table-editor");
+  const dom = cell.closest<HTMLElement>(".rme-table-editor");
   const textarea = view.state.facet(hostTextarea);
   if (!dom || !textarea) {
     return;
@@ -1083,7 +1101,7 @@ export function formatFocusedCell(view: EditorView, icon: string): boolean {
  */
 export function focusedCellSource(view: EditorView): { pos: number; tableFrom: number } | null {
   const cell = focusedCell(view);
-  const dom = cell?.closest<TableDom>(".rme-table-editor");
+  const dom = cell?.closest<HTMLElement>(".rme-table-editor");
   if (!cell || !dom) {
     return null;
   }

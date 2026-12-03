@@ -80,8 +80,9 @@ shared.
   - `inlinePreview.ts`: the markup of the text hidden and its references rendered, except where the cursor is;
   - `upload.ts` (with its panel of uploads), `pasting.ts` (with `paste.ts` and `markdownPaste.ts`), `imageMenu.ts`,
     `markdown.ts`; `openLink.ts`: `Ctrl`+click on links; `host.ts`: the textarea.
-- `attach.ts` puts the editor in place of the textarea, keeps both in sync and takes fonts, sizes and colors from
-  the page. `phorge.ts` holds everything that talks to the server or knows its page structure.
+- `attach.ts` puts the editor in place of the textarea and keeps both in sync; `pageStyle.ts` takes fonts, sizes and
+  colors from the page (`colors.ts` reads CSS colors). `phorge.ts` holds everything that talks to the server or knows
+  its page structure.
 
 **Phuture** (`src/phuture/`): `days.ts` counts in days (`YYYY-MM-DD` of the browser's time zone, compared as text, so
 no time zone or clock change moves a snooze), `snoozes.ts` keeps them, `index.ts` adds the buttons and menus.

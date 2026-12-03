@@ -3,7 +3,7 @@
 // Phorge's autocomplete, with an input in its head; for links also one for
 // their text. The text it replaces stays highlighted while it is open.
 
-import { StateEffect, StateField } from "@codemirror/state";
+import { type ChangeDesc, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 import { linkMarkup } from "../linkMarkup";
 import { conduit, typeahead } from "../phorge";
@@ -447,6 +447,16 @@ export function closePicker(): boolean {
 
 const setPicking = StateEffect.define<Range | null>();
 
+/**
+ * A picker's range moved by changes of the text: a range being replaced
+ * keeps what is typed at its edges outside of it; an empty one (where the
+ * pick inserts) stays before what is typed there.
+ */
+function mapRange({ from, to }: Range, changes: ChangeDesc): Range {
+  const start = changes.mapPos(from, from === to ? -1 : 1);
+  return { from: start, to: Math.max(start, changes.mapPos(to, -1)) };
+}
+
 /** The text the open picker replaces, highlighted like a selection while the focus is in the picker. */
 const pickingField = StateField.define<Range | null>({
   create: () => null,
@@ -456,9 +466,7 @@ const pickingField = StateField.define<Range | null>({
         return effect.value;
       }
     }
-    return range && tr.docChanged
-      ? { from: tr.changes.mapPos(range.from, 1), to: tr.changes.mapPos(range.to, -1) }
-      : range;
+    return range && tr.docChanged ? mapRange(range, tr.changes) : range;
   },
   provide: (field) =>
     EditorView.decorations.from(field, (range) =>
@@ -476,10 +484,7 @@ export const pickerRanges = [
   pickingField,
   EditorView.updateListener.of((update) => {
     if (current?.view === update.view && update.docChanged) {
-      const { from, to } = current.range;
-      // A range being replaced keeps what is typed at its edges outside of it.
-      const start = update.changes.mapPos(from, from === to ? -1 : 1);
-      current.range = { from: start, to: Math.max(start, update.changes.mapPos(to, -1)) };
+      current.range = mapRange(current.range, update.changes);
     }
   }),
 ];

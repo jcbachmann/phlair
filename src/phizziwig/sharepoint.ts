@@ -163,7 +163,15 @@ function fileLink(url: URL, segments: string[], folder: boolean): SharePointLink
   const path = segments.slice(inSite, -1).join("/") || undefined;
   // A file's folder, if it is in one of the site (not the site itself).
   const folderUrl = !folder && path ? urlOf(segments.slice(0, -1)) + "/" : undefined;
-  return { kind, name, site: siteOf(segments), folder: path, fileUrl, folderUrl, desktop: desktopOf(kind, new URL(fileUrl)) };
+  return {
+    kind,
+    name,
+    site: siteOf(segments),
+    folder: path,
+    fileUrl,
+    folderUrl,
+    desktop: desktopOf(kind, new URL(fileUrl)),
+  };
 }
 
 /** The site of a path: "sites/<name>/…" or "teams/<name>/…", or "OneDrive" for "personal/<user>/…". */

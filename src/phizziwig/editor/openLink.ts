@@ -1,5 +1,6 @@
 // Links in the editor and its rendered blocks.
 
+import { eventElement } from "../html";
 import { showOpenWays } from "../sharePointLinks";
 
 /**
@@ -8,7 +9,7 @@ import { showOpenWays } from "../sharePointLinks";
  * rendered text.
  */
 export function openLinkOnModClick(event: MouseEvent): void {
-  const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
+  const link = eventElement(event)?.closest<HTMLAnchorElement>("a[href]");
   if (link) {
     event.preventDefault();
     if (!event.ctrlKey && !event.metaKey) {

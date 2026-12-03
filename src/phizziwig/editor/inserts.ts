@@ -205,7 +205,7 @@ function iconNamesOnce(): Promise<string[]> {
  * Icons found by name: a color word ("camera red") colors it, "spin" makes it
  * spin. The name typed is offered also when the page's icons are unknown.
  */
-export async function findIcons(query: string): Promise<Target[]> {
+async function findIcons(query: string): Promise<Target[]> {
   const words = query
     .toLowerCase()
     .split(/[\s,]+/)

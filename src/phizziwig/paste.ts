@@ -18,6 +18,7 @@
 //   HTML, and those are not highlights.
 
 import { cellPipes, formatTable, type TableRow } from "./table";
+import { over, parseColor, type Rgba, WHITE } from "./colors";
 import { parseHtml } from "./html";
 import { linkMarkup, linkName, linkTarget } from "./linkMarkup";
 import { sharePointOfPath } from "./localPaths";
@@ -312,46 +313,10 @@ function isMonospace(family: string): boolean {
   return /mono|courier|consol|menlo|monaco/i.test(first);
 }
 
-const NAMED_COLORS: Record<string, [number, number, number]> = {
-  aqua: [0, 255, 255],
-  black: [0, 0, 0],
-  cyan: [0, 255, 255],
-  fuchsia: [255, 0, 255],
-  lime: [0, 255, 0],
-  magenta: [255, 0, 255],
-  orange: [255, 165, 0],
-  red: [255, 0, 0],
-  white: [255, 255, 255],
-  yellow: [255, 255, 0],
-};
-
-/** Parses "#rgb", "#rrggbb", "rgb()", "rgba()" and a few names into [r, g, b, a]. */
-function parseColor(value: string): [number, number, number, number] | null {
-  if (value === "transparent") {
-    return [0, 0, 0, 0];
-  }
-  if (NAMED_COLORS[value]) {
-    return [...NAMED_COLORS[value], 1];
-  }
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(value);
-  if (hex) {
-    const digits = hex[1].length === 3 ? [...hex[1]].map((d) => d + d) : hex[1].match(/../g)!;
-    const [r, g, b] = digits.map((d) => parseInt(d, 16));
-    return [r, g, b, 1];
-  }
-  const rgb = /^rgba?\(([^)]*)\)$/.exec(value);
-  if (rgb) {
-    const [r, g, b, a = "1"] = rgb[1].split(/[\s,/]+/).filter(Boolean);
-    const alpha = a.endsWith("%") ? parseFloat(a) / 100 : parseFloat(a);
-    return [parseFloat(r), parseFloat(g), parseFloat(b), alpha];
-  }
-  return null;
-}
-
 /** A light, saturated colour, as highlighter pens have; not white, grey or a dark theme. */
-function isHighlighter([r, g, b, a]: [number, number, number, number]): boolean {
-  // Blend over white so translucent backgrounds count as what they show.
-  const shown = [r, g, b].map((c) => c * a + 255 * (1 - a));
+function isHighlighter(color: Rgba): boolean {
+  // Over white, so translucent backgrounds count as what they show.
+  const shown = over(WHITE, color);
   const max = Math.max(...shown);
   return max >= 128 && max - Math.min(...shown) >= 48;
 }

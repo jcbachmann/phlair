@@ -17,10 +17,11 @@
 // A click on a rendered reference or link puts the cursor at its end, where
 // it shows its source again; Ctrl+click opens it.
 
+import { LruCache } from "../../cache";
 import type { EditorState, Line, Range, Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import type { Block } from "../blocks";
-import { escapeText, parseHtml, setHtml } from "../html";
+import { escapeText, eventElement, parseHtml, setHtml } from "../html";
 import type { ListItem } from "../list";
 import type { BlockRenderer, RenderItem } from "../renderer";
 import { emojiOf, type InlineToken } from "../inline";
@@ -43,7 +44,7 @@ import { type BlockLine, blockOfLine, lineOf, quotedBlocks, type TextBlock } fro
 import { editing } from "./focus";
 import { openLinkOnModClick } from "./openLink";
 
-const inlineCache = new Map<string, string | null>();
+const inlineCache = new LruCache<string, string | null>(2000);
 
 /** What a token renders as, from the server's HTML of it alone; null if it renders as plain text. */
 function inlineHtml(html: string, whole = false): string | null {
@@ -62,9 +63,6 @@ function inlineHtml(html: string, whole = false): string | null {
         ).join("")
       : null;
     inlineCache.set(key, inline);
-    if (inlineCache.size > 2000) {
-      inlineCache.delete(inlineCache.keys().next().value!);
-    }
   }
   return inline;
 }
@@ -89,7 +87,7 @@ class Rendered extends WidgetType {
     setHtml(dom, this.html);
     dom.querySelectorAll<HTMLAnchorElement>("a[href]").forEach(enhanceSharePointLink);
     dom.addEventListener("mousedown", (event) => {
-      if (event.button !== 0 || ((event.ctrlKey || event.metaKey) && (event.target as Element).closest("a[href]"))) {
+      if (event.button !== 0 || ((event.ctrlKey || event.metaKey) && eventElement(event)?.closest("a[href]"))) {
         return;
       }
       event.preventDefault();
@@ -485,12 +483,7 @@ function markerArea(
   view: EditorView,
   event: MouseEvent,
 ): { line: Line; own: BlockLine; match: RegExpExecArray; pos: number } | null {
-  if (
-    event.button !== 0 ||
-    event.shiftKey ||
-    event.detail > 1 ||
-    (event.target as Element).closest(".rme-item-check")
-  ) {
+  if (event.button !== 0 || event.shiftKey || event.detail > 1 || eventElement(event)?.closest(".rme-item-check")) {
     // Double clicks select as usual.
     return null;
   }

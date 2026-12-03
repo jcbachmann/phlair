@@ -61,6 +61,8 @@ load the new version right away.
 - **Users** choose per tool in _Settings → Phlair_: _Default (On/Off)_ follows the default, _On_ and _Off_ are their
   own choice. Phizziwig's wand button in the remarkup toolbar switches to the plain text field for the page only.
 - **Nobody:** remove the library from `load-libraries`. The stored settings stay and apply again if it is added back.
+  Options set in _Config → Phlair_ then show as Phorge's setup issue "unknown config key"; delete them first:
+  `bin/config delete --database phlair.sharepoint-folders` and `bin/config delete --database phlair.onedriphe-hosts`.
 
 ## Images of pasted text
 

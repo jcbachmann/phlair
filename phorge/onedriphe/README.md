@@ -50,11 +50,18 @@ Users find the steps in the setting itself (_Settings → Phlair_), with links t
 `uninstall.ps1` in it, and `uninstall.ps1`.
 
 Windows runs no scripts by default (execution policy _Restricted_): a double-click opens one in an editor, and
-`.\install-onedriphe.ps1` fails. The command allows it for that run, unless a policy allows only signed scripts (see
+`.\install-onedriphe.ps1` fails. The command allows it for that run, unless a policy sets the execution policy (see
 below). In PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\install-onedriphe.ps1"
+```
+
+Where a group policy sets _RemoteSigned_ (common), `-ExecutionPolicy Bypass` does not apply, and the browser's mark
+"downloaded from the internet" makes Windows refuse the unsigned installer. Removing the mark lets it run:
+
+```powershell
+Unblock-File "$env:USERPROFILE\Downloads\install-onedriphe.ps1"
 ```
 
 The menu item "Run with PowerShell" of `.ps1` files would be simpler, but it differs between versions of Windows: older
@@ -107,9 +114,9 @@ both kinds (`-Scope User` or `-Scope Machine` only one); run it as the installer
 - **No prompt in the browser:** the Edge and Chrome policy `AutoLaunchProtocolsFromOrigins` with
   `[{"protocol": "onedriphe", "allowed_origins": ["https://phorge.example.com"]}]` (the Phorge instance). Firefox asks
   once per scheme; its policy `Handlers` can preset it.
-- **Signed scripts:** where a policy allows only signed PowerShell scripts (`AllSigned`), neither `-ExecutionPolicy
-Bypass` overrides it: sign the scripts with the company's code signing certificate before
-  rolling them out.
+- **Signed scripts:** where a group policy sets the execution policy, `-ExecutionPolicy Bypass` does not override it.
+  With _RemoteSigned_, users can run the downloaded installer after `Unblock-File` (see above); with _AllSigned_, sign
+  the scripts with the company's code signing certificate before rolling them out.
 - **Security tools:** a browser that starts a hidden PowerShell with `-ExecutionPolicy Bypass` through
   `conhost.exe --headless` is what detection rules of endpoint protection look for (e.g. Microsoft Defender for
   Endpoint, Sigma's "Powershell Executed From Headless ConHost Process"). Allow the exact command line of the scheme

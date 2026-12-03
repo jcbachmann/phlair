@@ -22,3 +22,9 @@ export function escapeText(text: string): string {
 export function setHtml(element: Element, html: string): void {
   element.replaceChildren(document.importNode(parseHtml(html), true));
 }
+
+/** The element an event happened on: its target, or the element around a text node; null for others (the window). */
+export function eventElement(event: Event): Element | null {
+  const target = event.target;
+  return target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+}

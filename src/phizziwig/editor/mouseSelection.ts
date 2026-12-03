@@ -2,6 +2,7 @@
 // click in rendered text puts the cursor at that text in the source, and
 // blocks keep showing as they are until the button is released.
 
+import { eventElement } from "../html";
 import { EditorSelection } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { clicked, freezeBlocks, previewField, renderedSource } from "./livePreview";
@@ -77,7 +78,7 @@ function selectWithMouse(view: EditorView, event: MouseEvent, dom: Element): voi
     return;
   }
   event.preventDefault();
-  if ((event.ctrlKey || event.metaKey) && (event.target as Element).closest("a[href]")) {
+  if ((event.ctrlKey || event.metaKey) && eventElement(event)?.closest("a[href]")) {
     // Opens the link on click, see openLinkOnModClick().
     return;
   }
@@ -227,13 +228,13 @@ export const mouseSelection = [
   // Clicks in rendered blocks, which CodeMirror leaves alone (their widgets ignore events).
   ViewPlugin.define((view) => {
     const onMouseDown = (event: MouseEvent) => {
-      const block = (event.target as Element).closest?.(".rme-rendered");
+      const block = eventElement(event)?.closest(".rme-rendered");
       if (block && view.contentDOM.contains(block)) {
         selectWithMouse(view, event, block);
       }
     };
     const onClick = (event: MouseEvent) => {
-      if ((event.target as Element).closest?.(".rme-rendered")) {
+      if (eventElement(event)?.closest(".rme-rendered")) {
         openLinkOnModClick(event);
       }
     };

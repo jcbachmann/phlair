@@ -12,7 +12,7 @@
 // it again, so an edit of someone else in those seconds would be lost.
 
 import { setCheckmark, checkmarks } from "./checkmarks";
-import { parseHtml } from "./html";
+import { eventElement, parseHtml } from "./html";
 import { conduit, editComment } from "./phorge";
 import { asRendered } from "./sharePointLinks";
 
@@ -443,7 +443,7 @@ function watchLeave(): void {
   document.addEventListener(
     "click",
     (event) => {
-      const link = (event.target as Element).closest?.<HTMLAnchorElement>("a[href]");
+      const link = eventElement(event)?.closest<HTMLAnchorElement>("a[href]");
       const plain = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
       if (!pending.size || !link || !plain || event.defaultPrevented || (link.target && link.target !== "_self")) {
         return;

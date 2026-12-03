@@ -5,6 +5,7 @@
 // each table cell; a quote's text (without its ">") as blocks again. That text is put together
 // from the parts of the source, so the tokens can be mapped back.
 
+import { LruCache } from "../../cache";
 import type { Text } from "@codemirror/state";
 import type { Block } from "../blocks";
 import { type InlineToken, tokenizeInline } from "../inline";
@@ -18,21 +19,14 @@ type Parts = { from: number; to: number }[];
 /** Blocks whose text has no inline markup. */
 const LITERAL = new Set(["code", "literal", "interpreter", "html-table", "rule"]);
 
-const cache = new Map<string, InlineToken[]>();
+const cache = new LruCache<string, InlineToken[]>(1000);
 
 /** The tokens of a text, cached: the blocks of the text are tokenized again on each change. */
 function tokensOf(text: string): InlineToken[] {
   let tokens = cache.get(text);
-  if (tokens) {
-    // The texts in use stay: the oldest unused one goes first.
-    cache.delete(text);
-    cache.set(text, tokens);
-  } else {
+  if (!tokens) {
     tokens = tokenizeInline(text);
     cache.set(text, tokens);
-    if (cache.size > 1000) {
-      cache.delete(cache.keys().next().value!);
-    }
   }
   return tokens;
 }

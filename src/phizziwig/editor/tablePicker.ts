@@ -56,7 +56,7 @@ export function showTablePicker(view: EditorView, button: HTMLElement): void {
   // The arrow keys move in the grid.
   grid.addEventListener("keydown", (event) => {
     const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-    const { col, row } = (event.target as HTMLElement).dataset;
+    const { col, row } = event.target instanceof HTMLElement ? event.target.dataset : {};
     if (!move || col === undefined || row === undefined) {
       return;
     }
