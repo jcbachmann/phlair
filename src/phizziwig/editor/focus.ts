@@ -34,13 +34,13 @@ export function syncFocus(view: EditorView): void {
 }
 
 /**
- * Searches and dialogs opened from the editor: the pickers (link, reference,
- * image macro, …), Phorge's dialogs (upload, meme), the editor's panels
- * (Ctrl+F) and menus (images, shortcuts). While they have the focus, the editor counts as focused, so what
- * is being edited keeps showing its source, e.g. a table edited as text or
- * the text found.
+ * Searches, dialogs and bars opened from the editor: the bar of a table, the
+ * pickers (link, reference, image macro, …), Phorge's dialogs (upload, meme),
+ * the editor's panels (Ctrl+F) and menus (images, shortcuts). While they have
+ * the focus, the editor counts as focused, so what is being edited keeps
+ * showing its source, e.g. a table edited as text or the text found.
  */
-const KEEPS_FOCUS = ".rme-picker, .jx-client-dialog, .rme-panels, .rme-dropdown";
+const KEEPS_FOCUS = ".rme-picker, .jx-client-dialog, .rme-panels, .rme-dropdown, .rme-table-bar";
 
 export function keepsFocus(): boolean {
   return !!document.activeElement?.closest(KEEPS_FOCUS);

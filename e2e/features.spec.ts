@@ -3692,6 +3692,17 @@ test.describe("fixes of the review", () => {
     expect(await source(page)).toBe(text);
     await textarea(page).evaluate((t: HTMLTextAreaElement) => (t.disabled = false));
     await expect(editor(page)).toHaveAttribute("contenteditable", "true");
+    // A cell being edited when the form is sent.
+    await page.locator(".rme-table-editor td").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("y");
+    await expect.poll(() => source(page)).toContain("| ay | b |");
+    await textarea(page).evaluate((t: HTMLTextAreaElement) => (t.disabled = true));
+    await expect(editor(page)).toHaveAttribute("contenteditable", "false");
+    await page.keyboard.type("x");
+    await frames(page);
+    expect(await source(page)).toContain("| ay | b |");
+    await textarea(page).evaluate((t: HTMLTextAreaElement) => (t.disabled = false));
     await textarea(page).evaluate((t: HTMLTextAreaElement) => (t.readOnly = true));
     await expect(editor(page)).toHaveAttribute("contenteditable", "false");
   });
@@ -4166,7 +4177,7 @@ test.describe("uploads", () => {
     await expect(page.locator(".phabricator-remarkup")).toContainText("more.txt");
   });
 
-  test("a failed upload is told in the panel, not in an alert, and the form waiting for it is not sent", async ({
+  test("a failed upload is told in the panel, not in an alert; the form waiting for it is sent only if asked to", async ({
     page,
   }) => {
     await openNewWikiPage(page, "Failed upload");
@@ -4184,13 +4195,32 @@ test.describe("uploads", () => {
     await page.keyboard.press("Control+Enter");
     await expect(panel(page)).toContainText("The form is sent when done.");
     release();
+    // Said, with a way to send it anyway.
     await expect(panel(page)).toHaveText(
-      /^Uploading note\.txt failed \(Phorge: 500 for \/file\/dropupload\/\)\. Dismiss$/,
+      "Not sent: an upload failed. Send anyway · Don't send" +
+        "Uploading note.txt failed (Phorge: 500 for /file/dropupload/); it is not in the text. Dismiss",
     );
     await expect.poll(() => source(page)).toBe("");
     await panel(page).getByRole("link", { name: "Dismiss" }).click();
+    await panel(page).getByRole("link", { name: "Don't send" }).click();
     await expect(panel(page)).toBeHidden();
     await expect(page).toHaveURL(/\/phriction\/edit\//);
+
+    // Sent anyway.
+    let releaseOther!: () => void;
+    const heldOther = new Promise<void>((resolve) => (releaseOther = resolve));
+    await page.unroute(/\/file\/dropupload\//);
+    await page.route(/\/file\/dropupload\//, async (route) => {
+      await heldOther;
+      await route.fulfill({ status: 500, body: "Broken" });
+    });
+    await page.keyboard.type("Without the file.");
+    await drop(page, "other.txt");
+    await page.keyboard.press("Control+Enter");
+    await expect(panel(page)).toContainText("The form is sent when done.");
+    releaseOther();
+    await panel(page).getByRole("link", { name: "Send anyway" }).click();
+    await page.waitForURL(/\/w\//);
   });
 });
 
@@ -5837,6 +5867,57 @@ test.describe("SharePoint links", () => {
       (await conduit(page, "maniphest.search", { constraints: { ids: [id] } })).data[0].fields.description.raw;
     await expect.poll(source).toBe(text.replace("- [ ]", "- [x]"));
     await expect(page.locator(".rme-check-note")).toHaveCount(0);
+  });
+});
+
+test.describe("the table bar by keyboard", () => {
+  const TABLE = "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |";
+  const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+  /** From the bar's first button to the one with a label, by the arrow keys. */
+  async function toButton(page: Page, label: string): Promise<void> {
+    for (let i = 0; i < 12 && !(await focused(page)).startsWith(label); i++) {
+      await page.keyboard.press("ArrowRight");
+    }
+    expect(await focused(page)).toMatch(new RegExp(`^${label}`));
+  }
+
+  test("Alt+F10 goes to the bar of the table; Enter presses a button there and goes back, Escape goes back", async ({
+    page,
+  }) => {
+    await startWith(page, TABLE);
+    await page.locator(".rme-table-editor td", { hasText: "3" }).click();
+    await page.keyboard.press("Alt+F10");
+    await expect(page.locator(".rme-table-bar .remarkup-assist-button").first()).toBeFocused();
+    // The cell is still edited, and the bar still shows.
+    await expect(page.locator(".rme-cell-editor")).toHaveCount(1);
+    await expect(page.locator(".rme-table-bar")).toBeVisible();
+    await toButton(page, "Delete this row");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => source(page)).toBe("| a   | b   |\n| --- | --- |\n| 1   | 2   |");
+    // Back in the table: typing goes into a cell.
+    await expect(page.locator(".rme-cell-editor .cm-content")).toBeFocused();
+
+    await page.keyboard.press("Alt+F10");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".rme-cell-editor .cm-content")).toBeFocused();
+    await page.keyboard.type("x");
+    await expect.poll(() => source(page)).toMatch(/x/);
+  });
+
+  test("also for a table edited as text", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("phizziwig-table-mode", "text"));
+    await startWith(page, `${TABLE}\n\nEnd.`);
+    await page.locator(".cm-line", { hasText: "End." }).click();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    // In the last cell of its last row.
+    await page.keyboard.press("End");
+    await expect(page.locator(".rme-table-bar")).toBeVisible();
+    await page.keyboard.press("Alt+F10");
+    await toButton(page, "Delete this column");
+    await page.keyboard.press(" ");
+    await expect.poll(() => source(page)).toBe("| a   |\n| --- |\n| 1   |\n| 3   |\n\nEnd.");
+    await expect(editor(page)).toBeFocused();
   });
 });
 

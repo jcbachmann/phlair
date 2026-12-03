@@ -63,7 +63,8 @@ nothing moves when the cursor moves.
 - **Keys:** `Tab`/`Shift+Tab` move between cells (and add a row at the end), `Enter` adds a row (on an empty last row it
   leaves the table), arrow keys move between cells and out of the table (`↑` from a table at the start of the text
   makes a new line above it, as `↓` at the end does below it), `Alt+↑/↓` move rows, `Alt+Shift+←/→` move
-  columns, `Ctrl+Z` undoes, and typing `[[` in a cell adds the closing `]]`. A cell is edited like a line of the text:
+  columns, `Alt+F10` goes to the table's bar (the arrow keys go through its buttons, `Enter` presses one, `Escape` goes
+  back), `Ctrl+Z` undoes, and typing `[[` in a cell adds the closing `]]`. A cell is edited like a line of the text:
   formatting buttons and shortcuts, `Ctrl+K`, the link bubble, a URL pasted over selected text, pasted SharePoint
   links and local paths of SharePoint libraries (they become links, see Pasting; `Ctrl+Z` gives them back as
   pasted), uploads (the upload button, pasting and dropping files), Phorge's autocomplete and the insert menu (with
@@ -99,7 +100,8 @@ nothing moves when the cursor moves.
 - **Upload** by pasting or dropping files. Files over 4 MB go in chunks, like Phorge's own uploads, so the server's
   request size limit does not stop them. A line below the text shows the uploads running (with their progress) and the
   ones that failed. A form submitted meanwhile is sent once the uploads are done (_Don't send_ cancels that), not with
-  their placeholders in the text.
+  their placeholders in the text; if one fails, it is not sent, and the line says so (_Send anyway_ sends it without
+  the file).
 - **Images** stay visible while their `{F123}` is edited: above the text if the block starts with the image, as on the
   page, and floating beside it if the image floats.
 - **Image menu:** right-clicking an image, its "⋯" button (shown on the image under the mouse), a long press on touch

@@ -36,7 +36,8 @@ function keyMatches(event: KeyboardEvent, name: string): boolean {
 export function keyLabel(key: string): string {
   const parts = key.split("-");
   const name = parts.pop()!;
-  const shown = name.length === 1 ? name.toUpperCase() : name;
+  const arrows: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
+  const shown = name.length === 1 ? name.toUpperCase() : (arrows[name] ?? name);
   const labels: Record<string, string> = MAC
     ? { Mod: "⌘", Shift: "⇧", Alt: "⌥" }
     : { Mod: "Ctrl+", Shift: "Shift+", Alt: "Alt+" };

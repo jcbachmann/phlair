@@ -11,7 +11,7 @@ import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { EditorView, keymap, panels, placeholder } from "@codemirror/view";
 import { minimalChange } from "./diff";
 import { phabricatorAutocomplete } from "./editor/autocomplete";
-import { markupKeymap, tableBar, tidyQuotes } from "./editor/commands";
+import { focusTableBar, markupKeymap, tableBar, tidyQuotes } from "./editor/commands";
 import {
   ACTIONS,
   cellShortcuts,
@@ -413,8 +413,11 @@ class LiveEditor {
               cellShortcuts,
               links,
               pickerRanges,
-              // Finds in the whole text.
-              keymap.of([{ key: "Mod-f", run: () => openSearchPanel(main) }]),
+              keymap.of([
+                // Finds in the whole text.
+                { key: "Mod-f", run: () => openSearchPanel(main) },
+                { key: "Alt-F10", run: () => focusTableBar(main) },
+              ]),
             ],
             // What fits in a cell (Action.inline), like in the text.
             format: (icon) => ACTIONS.find((action) => action.inline && action.icon === icon)?.run ?? null,

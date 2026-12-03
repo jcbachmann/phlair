@@ -19,6 +19,8 @@ class Uploads {
   readonly failed: string[] = [];
   /** A submit of the form waits for the uploads. */
   waiting = false;
+  /** A submit that waited and was not sent, as an upload failed: sends it anyway. */
+  unsent: (() => void) | null = null;
   /** The panels of the editors showing them. */
   readonly panels = new Set<() => void>();
   private idle: (() => void)[] = [];
@@ -95,9 +97,13 @@ async function sendWhenUploaded(textareas: HTMLTextAreaElement[], send: () => vo
     await Promise.all(states.map((state) => state.done()));
     await new Promise((resolve) => setTimeout(resolve));
   } while (states.some((state) => state.running.size));
-  const sendNow = states.every((state, i) => state.waiting && state.failed.length === failures[i]);
+  const wanted = states.every((state) => state.waiting);
+  const sendNow = wanted && states.every((state, i) => state.failed.length === failures[i]);
+  // Not sent as an upload failed (not as "Don't send" was chosen): said, with a way to send it anyway.
+  const unsent = wanted && !sendNow ? () => states.forEach((state) => (state.unsent = null)) : null;
   states.forEach((state) => {
     state.waiting = false;
+    state.unsent = unsent && (() => (unsent(), send()));
     state.changed();
   });
   if (sendNow) {
@@ -175,6 +181,18 @@ export const uploadPanel = showPanel.of((view): Panel => {
           link("Don't send", () => (state.waiting = false)),
         );
       }
+      dom.append(line);
+    }
+    if (state.unsent) {
+      const send = state.unsent;
+      const line = document.createElement("div");
+      line.className = "rme-status-error";
+      line.append(
+        "Not sent: an upload failed. ",
+        link("Send anyway", send),
+        " · ",
+        link("Don't send", () => (state.unsent = null)),
+      );
       dom.append(line);
     }
     for (const [i, failure] of state.failed.entries()) {
@@ -334,7 +352,8 @@ export async function uploadFiles(
         textarea,
         file.name,
         (progress) => uploadFile(file, progress),
-        (error) => `Uploading ${file.name} failed (${error instanceof Error ? error.message : error}).`,
+        (error) =>
+          `Uploading ${file.name} failed (${error instanceof Error ? error.message : error}); it is not in the text.`,
       );
       if (textarea) {
         addAttachedFile(textarea, uploaded.phid);

@@ -229,8 +229,10 @@ export const ACTIONS: Action[] = [
 /** Other keys of the editor, for the overview. */
 const OTHER_KEYS: [string, string][] = [
   ["Tab / Shift+Tab", "Indent a list item, next or previous table cell"],
-  ["Alt+↑ / Alt+↓", "Move a table row"],
-  ["Alt+Shift+← / →", "Move a table column"],
+  [`${keyLabel("Alt-ArrowUp")} / ${keyLabel("Alt-ArrowDown")}`, "Move a table row"],
+  [`${keyLabel("Alt-Shift-ArrowLeft")} / ${keyLabel("Alt-Shift-ArrowRight")}`, "Move a table column"],
+  [keyLabel("Alt-F10"), "In a table: its bar (rows, columns, header); arrow keys, Enter, Escape"],
+  [keyLabel("Shift-F10"), "On an image: its menu (size, layout, text)"],
   ["/", "At the start of a line or after a space: insert menu"],
   ["@  #  [[  :", "Find people, projects, pages, emoji"],
   [keyLabel("Mod-Enter"), "Submit"],

@@ -525,8 +525,14 @@ export const markupKeymap = Prec.high(
     { key: "Alt-ArrowDown", run: tableCommands.moveRowDown },
     { key: "Alt-Shift-ArrowLeft", run: tableCommands.moveColumnLeft },
     { key: "Alt-Shift-ArrowRight", run: tableCommands.moveColumnRight },
+    { key: "Alt-F10", run: (view) => focusTableBar(view) },
   ]),
 );
+
+/** Moves the keyboard's focus to the bar of the table the cursor is in (Alt+F10, like other editors' toolbars). */
+export function focusTableBar(view: EditorView): boolean {
+  return view.plugin(tableBar)?.focus() ?? false;
+}
 
 // 16×16 icons: a bar is a row or column of the table, "+" inserts, "×" deletes.
 const ICONS = {
@@ -594,6 +600,8 @@ export const tableBar = ViewPlugin.fromClass(
   class {
     readonly bar: HTMLElement;
     readonly modeButton: HTMLAnchorElement;
+    /** Where the focus was before it came to the bar by keyboard: it goes back there. */
+    private back: HTMLElement | null = null;
     private readonly onScroll = () => this.place();
 
     constructor(readonly view: EditorView) {
@@ -617,6 +625,7 @@ export const tableBar = ViewPlugin.fromClass(
         const svg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${ICONS[icon]}</svg>`;
         this.bar.append(toolbarButton({ title, icon: svg, className: "rme-own", run: () => run(view) }));
       }
+      this.bar.addEventListener("keydown", (event) => this.onKeyDown(event));
       view.dom.append(this.bar);
       // Focus moving into or out of table cells does not update the editor.
       view.dom.addEventListener("focusin", this.onScroll);
@@ -629,10 +638,60 @@ export const tableBar = ViewPlugin.fromClass(
       this.place();
     }
 
+    private buttons(): HTMLElement[] {
+      return Array.from(this.bar.querySelectorAll<HTMLElement>(".remarkup-assist-button"));
+    }
+
+    /** Moves the focus to the bar's first button, if the bar shows; it remembers where the focus was. */
+    focus(): boolean {
+      if (this.bar.hidden) {
+        return false;
+      }
+      this.back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const buttons = this.buttons();
+      buttons.forEach((button, i) => (button.tabIndex = i ? -1 : 0));
+      buttons[0]?.focus();
+      return true;
+    }
+
+    /** The focus back where it was (the cell or the text), so the buttons act there. */
+    private leave(): void {
+      const back = this.back;
+      this.back = null;
+      this.buttons().forEach((button) => (button.tabIndex = -1));
+      (back?.isConnected ? back : this.view.contentDOM).focus();
+    }
+
+    /** The arrow keys, Home and End move between the buttons; Enter or Space presses one; Escape and Tab go back. */
+    private onKeyDown(event: KeyboardEvent): void {
+      const buttons = this.buttons();
+      const at = buttons.indexOf(document.activeElement as HTMLElement);
+      if (at < 0) {
+        return;
+      }
+      const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: buttons.length - 1 }[event.key];
+      if (next !== undefined) {
+        buttons[(next + buttons.length) % buttons.length].focus();
+      } else if (event.key === "Enter" || event.key === " ") {
+        this.leave();
+        buttons[at].click();
+      } else if (event.key === "Escape" || event.key === "Tab") {
+        this.leave();
+      } else {
+        return;
+      }
+      event.preventDefault();
+      // Not Phorge's Escape, which leaves its fullscreen editor.
+      event.stopPropagation();
+    }
+
     /** The table the cursor is in: its box on the screen, or null. */
     private tableBox(): { top: number; bottom: number; left: number; right: number } | null {
       const view = this.view;
-      const cell = focusedCell(view);
+      // Also while the keyboard is in the bar: the cell it came from.
+      const cell =
+        focusedCell(view) ??
+        (this.bar.contains(document.activeElement) ? (this.back?.closest<HTMLElement>("td, th") ?? null) : null);
       if (cell) {
         return cell.closest(".rme-table-editor")!.querySelector("table")!.getBoundingClientRect();
       }

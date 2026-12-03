@@ -235,6 +235,10 @@ function editCell(
             if (!tr.docChanged || tr.annotation(fromSource) || tr.annotation(openingLink)) {
               return tr;
             }
+            // Nothing while the editor of the text is locked (e.g. Phorge sends the form): it would be lost.
+            if (!view.state.facet(EditorView.editable)) {
+              return [];
+            }
             const outside = tr.newDoc.toString().replace(CELL_LINK, "");
             return /[\r\n|]|\[\[/.test(outside) ? [] : tr;
           }),
