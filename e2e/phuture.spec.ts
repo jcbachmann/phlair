@@ -137,6 +137,40 @@ for (const [timezoneId, lateEvening] of Object.entries(LATE_EVENING)) {
   });
 }
 
+test.describe("around midnight", () => {
+  test.use({ timezoneId: "Europe/Berlin" });
+
+  test("a menu opened before midnight snoozes from the day it is used on; after sleeping, the page catches up", async ({
+    page,
+  }) => {
+    const [first, second] = await createTasks(page, "Snoozed past midnight", "Snoozed while the computer sleeps");
+    await page.clock.install({ time: new Date("2026-11-04T23:59:00+01:00") });
+    await openList(page, [first, second]);
+    await (await snoozeButton(page, first)).click();
+    await page.clock.runFor("02:00");
+    await menuItem(page, /^Tomorrow/).click();
+    const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("phuture-snoozes") ?? "{}"));
+    expect(await stored()).toEqual({ [`T${first}`]: "2026-11-06" });
+
+    // Its note stays while it has the focus.
+    const toast = page.locator(".phuture-toast");
+    await toast.getByRole("link", { name: "Undo" }).focus();
+    await page.clock.runFor("00:15");
+    await expect(toast).toBeVisible();
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.clock.runFor("00:02");
+    await expect(toast).toHaveCount(0);
+
+    // The computer sleeps past the day: no timer fires, coming back to the page does.
+    await snooze(page, second, /^Tomorrow/);
+    await expect(item(page, second)).toBeHidden();
+    await page.clock.setSystemTime(new Date("2026-11-06T08:00:00+01:00"));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(item(page, second)).toBeVisible();
+    await expect(item(page, first)).toBeVisible();
+  });
+});
+
 test("snoozes go to another browser by export and import", async ({ page, browser }) => {
   const [id] = await createTasks(page, "Snoozed elsewhere");
   await openList(page, [id]);
@@ -306,6 +340,48 @@ test("hidden snoozed tasks are not selected by Select All for a bulk edit", asyn
   await expect(item(page, first)).toHaveClass(/phui-oi-selected/);
 });
 
+test("the bulk editor leaves hidden snoozed tasks out, although it selects all", async ({ page }) => {
+  const [first, second] = await createTasks(page, "Snoozed, not in the bulk editor", "In the bulk editor");
+  await openList(page, [first, second]);
+  await snooze(page, first, /^Tomorrow/);
+  // As a workboard column's "Bulk Edit Tasks...": all of them selected.
+  await page.goto(`/maniphest/bulk/?ids=${first},${second}`);
+  await addPhlair(page);
+  await expect(item(page, first)).toBeHidden();
+  await expect(item(page, first).locator("input[type=checkbox]")).not.toBeChecked();
+  await expect(item(page, second).locator("input[type=checkbox]")).toBeChecked();
+  // Nothing clicks on and on.
+  const clicks = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let count = 0;
+        window.addEventListener("click", () => count++, true);
+        setTimeout(() => resolve(count), 500);
+      }),
+  );
+  expect(clicks).toBe(0);
+
+  // An item that a Shift+click does not unselect (as Phorge marks a current
+  // item, without a checkbox): one try, not one after another.
+  await item(page, first)
+    .locator("input[type=checkbox]")
+    .evaluate((box) => {
+      box.closest("li")!.classList.add("phui-oi-selected");
+      box.remove();
+    });
+  const tries = page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let count = 0;
+        window.addEventListener("click", (event) => !event.isTrusted && count++, true);
+        setTimeout(() => resolve(count), 500);
+      }),
+  );
+  // A click on the page (its heading), after which Phuture checks the selection.
+  await page.locator(".phui-header-header").first().click();
+  expect(await tries).toBe(1);
+});
+
 test("a note after snoozing undoes it; a line below the list shows or hides the snoozed items", async ({ page }) => {
   const [first, second] = await createTasks(page, "Undo my snooze", "Stays");
   await openList(page, [first, second]);
@@ -361,6 +437,10 @@ test("the menus work by keyboard: Enter or Space opens, the arrow keys move, Esc
   await page.keyboard.press("Enter");
   await expect(clock).toHaveAttribute("aria-expanded", "true");
   await expect(menuItem(page, "Show snoozed items")).toBeFocused();
+  // An option that is on or off, and visibly the item the keyboard is on.
+  await expect(menuItem(page, "Show snoozed items")).toHaveAttribute("role", "menuitemcheckbox");
+  await expect(menuItem(page, "Show snoozed items")).toHaveAttribute("aria-checked", "false");
+  await expect(menuItem(page, "Show snoozed items")).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("ArrowDown");
   await expect(menuItem(page, "Export snoozes")).toBeFocused();
   await page.keyboard.press("Escape");

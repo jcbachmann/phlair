@@ -11,3 +11,9 @@
 .rme-dropdown-centered {
   box-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
 }
+
+/* The item the keyboard is on: Phorge's menus show none (outline: none). */
+.rme-dropdown .phabricator-action-view-item:focus-visible {
+  outline: 2px solid;
+  outline-offset: -2px;
+}

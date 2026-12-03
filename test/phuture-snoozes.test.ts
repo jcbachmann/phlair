@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { exportSnoozes, forgetEnded, itemKey, loadSnoozes, parseExport, setSnooze } from "../src/phuture/snoozes";
+import {
+  exportSnoozes,
+  ForeignExportError,
+  forgetEnded,
+  itemKey,
+  loadSnoozes,
+  parseExport,
+  setSnooze,
+} from "../src/phuture/snoozes";
 
 const originalZone = process.env.TZ;
 
@@ -17,9 +25,10 @@ describe("item keys", () => {
     expect(itemKey("/T123#comment-4")).toBe("T123");
   });
 
-  it("are none for other sites and the home page", () => {
+  it("are none for other sites, the home page and views of an item (a wiki page's version)", () => {
     expect(itemKey("https://example.com/T123")).toBeNull();
     expect(itemKey("/")).toBeNull();
+    expect(itemKey("/w/notes/?v=3")).toBeNull();
   });
 });
 
@@ -59,5 +68,13 @@ describe("snoozes", () => {
     const day = "2026-11-05";
     const file = { format: "phuture-snoozes", snoozes: { T1: day, "/evil.example": day, "\\evil.example": day } };
     expect(parseExport(JSON.stringify(file))).toEqual({ T1: day });
+  });
+
+  it("are imported only from an export of this site, or of no site (older exports)", () => {
+    const snoozes = { T1: "2026-11-05" };
+    expect(JSON.parse(exportSnoozes(snoozes)).site).toBe(location.origin);
+    const file = { format: "phuture-snoozes", site: "https://other.example", snoozes };
+    expect(() => parseExport(JSON.stringify(file))).toThrow(ForeignExportError);
+    expect(parseExport(JSON.stringify({ format: "phuture-snoozes", snoozes }))).toEqual(snoozes);
   });
 });

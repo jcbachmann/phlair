@@ -19,7 +19,8 @@ const EXPORT_FORMAT = "phuture-snoozes";
 export function itemKey(href: string): string | null {
   const url = new URL(href, location.href);
   const path = url.pathname.replace(/^\/+|\/+$/g, "");
-  return url.origin === location.origin && path ? path : null;
+  // A link with a query is a view of the object (e.g. a version of a wiki page), not the object.
+  return url.origin === location.origin && path && !url.search ? path : null;
 }
 
 /** The snoozes, without those that are no longer valid. */
@@ -87,14 +88,24 @@ function validSnoozes(value: unknown): Snoozes {
 
 /** The snoozes as a file, to take them to another browser. */
 export function exportSnoozes(snoozes: Snoozes): string {
-  return `${JSON.stringify({ format: EXPORT_FORMAT, snoozes }, null, 2)}\n`;
+  return `${JSON.stringify({ format: EXPORT_FORMAT, site: location.origin, snoozes }, null, 2)}\n`;
 }
 
-/** The snoozes of an exported file. Throws for anything else. */
+/** An export of another site: its keys (e.g. "T12") are other items here. */
+export class ForeignExportError extends Error {
+  constructor(readonly site: string) {
+    super(`Snoozes of ${site}`);
+  }
+}
+
+/** The snoozes of an exported file (of this site; exports without a site are older ones). Throws for anything else. */
 export function parseExport(text: string): Snoozes {
-  const data: unknown = JSON.parse(text);
-  if ((data as { format?: unknown } | null)?.format !== EXPORT_FORMAT) {
+  const data = JSON.parse(text) as { format?: unknown; site?: unknown; snoozes?: unknown } | null;
+  if (data?.format !== EXPORT_FORMAT) {
     throw new Error("Not an export of snoozes");
   }
-  return validSnoozes((data as { snoozes: unknown }).snoozes);
+  if (typeof data.site === "string" && data.site !== location.origin) {
+    throw new ForeignExportError(data.site);
+  }
+  return validSnoozes(data.snoozes);
 }

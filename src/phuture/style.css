@@ -9,7 +9,8 @@ html:not(.phuture-show) .phuture-snoozed {
 
 /* The button of a snoozed item: the days until it wakes up, in a color from red (tomorrow) to blue (two weeks). */
 .phuture-snoozed .phuture-action .phui-list-item-href {
-  background: hsl(var(--phuture-hue, 200), 100%, 30%);
+  /* Dark enough for white text in every hue (4.5:1). */
+  background: hsl(var(--phuture-hue, 200), 100%, 22%);
   border-radius: 3px;
   color: #fff;
 }
@@ -23,7 +24,7 @@ html:not(.phuture-show) .phuture-snoozed {
   right: 0;
   bottom: 2px;
   left: 0;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
   text-align: center;
 }

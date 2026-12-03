@@ -8,6 +8,7 @@ import { addStyle } from "../style";
 import { addDays, addMonth, type Day, daysBetween, dayOf, formatDay, isDay, nextWeekday, untilTomorrow } from "./days";
 import {
   exportSnoozes,
+  ForeignExportError,
   forgetEnded,
   isSnoozesKey,
   itemKey,
@@ -63,13 +64,17 @@ export function startPhuture(): void {
       update();
     }
   });
-  // After Phorge's handlers, e.g. Maniphest's "Select All", which stop the click.
-  window.addEventListener("click", () => setTimeout(deselectHidden), true);
+  // After Phorge's handlers, e.g. Maniphest's "Select All", which stop the
+  // click. Not after the clicks of deselectHidden() itself.
+  window.addEventListener("click", (event) => event.isTrusted && setTimeout(deselectHidden), true);
+  // Back to the page, also after the computer slept, when the day may have
+  // changed without the timer of wakeUpEachDay() noticing yet.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       update();
     }
   });
+  window.addEventListener("focus", update);
   wakeUpEachDay();
 }
 
@@ -266,14 +271,22 @@ function updateListNotes(show: boolean): void {
 
 /**
  * Hidden snoozed items are not part of a bulk edit: Maniphest's "Select All"
- * selects them too. Its batch selector unselects a task on Shift+click.
+ * selects them too, and the bulk editor selects all of a column's tasks. Its
+ * list sends the items whose checkbox is checked; Maniphest's batch selector
+ * has none, and unselects a task on Shift+click.
  */
 function deselectHidden(): void {
   if (showChoice.get() === "1") {
     return;
   }
   for (const item of Array.from(document.querySelectorAll<HTMLElement>("li.phuture-snoozed.phui-oi-selected"))) {
-    item.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+    const box = item.querySelector<HTMLInputElement>("input[type=checkbox]");
+    if (box) {
+      box.checked = false;
+      item.classList.remove("phui-oi-selected");
+    } else {
+      item.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+    }
   }
 }
 
@@ -281,24 +294,25 @@ function deselectHidden(): void {
 function showItemMenu(button: HTMLElement, key: string): void {
   const now = today();
   const day = loadSnoozes()[key];
-  const until = (label: string, target: Day): DropdownItem => ({
+  // The day from the day it is chosen on: a menu may stay open past midnight.
+  const until = (label: string, from: (today: Day) => Day): DropdownItem => ({
     label,
     icon: "fa-clock-o",
-    detail: formatDay(target, now),
-    selected: target === day,
-    run: () => snooze(key, target, true),
+    detail: formatDay(from(now), now),
+    selected: from(now) === day,
+    run: () => snooze(key, from(today()), true),
   });
-  const tomorrow = addDays(now, 1);
-  const week = addDays(now, 7);
-  const monday = nextWeekday(now, 1);
+  const tomorrow = (from: Day) => addDays(from, 1);
+  const week = (from: Day) => addDays(from, 7);
+  const monday = (from: Day) => nextWeekday(from, 1);
   const entries: DropdownItem[] = [
     { label: day ? `Snoozed until ${formatDay(day, now)}` : "Snooze until", heading: true },
     until("Tomorrow", tomorrow),
     // Not on Sundays and Mondays, when it is tomorrow or in a week.
-    ...(monday === tomorrow || monday === week ? [] : [until("Monday", monday)]),
+    ...(monday(now) === tomorrow(now) || monday(now) === week(now) ? [] : [until("Monday", monday)]),
     until("In a week", week),
-    until("In a month", addMonth(now)),
-    { label: "Pick a day…", icon: "fa-calendar", run: () => pickDay(button, key, day ?? tomorrow) },
+    until("In a month", addMonth),
+    { label: "Pick a day…", icon: "fa-calendar", run: () => pickDay(button, key, day ?? tomorrow(today())) },
   ];
   if (day) {
     entries.push(DIVIDER, { label: "Wake up now", icon: "fa-bell-o", run: () => snooze(key, null, true) });
@@ -343,7 +357,9 @@ function showNote(text: string, undo: () => void): void {
   shown.append(`${text} `, link);
   document.body.append(shown);
   note = shown;
-  setTimeout(() => shown.remove(), 10_000);
+  // Not while it is read or about to be used: the focus would fall to the page's start.
+  const close = () => (shown.matches(":hover, :focus-within") ? setTimeout(close, 1000) : shown.remove());
+  setTimeout(close, 10_000);
 }
 
 /** Opens the browser's date picker at the button. */
@@ -399,6 +415,8 @@ function addMenuButton(alerts: Element): HTMLElement {
         {
           label: "Show snoozed items",
           icon: show ? "fa-check-square-o" : "fa-square-o",
+          selected: show,
+          checkbox: true,
           run: () => {
             showChoice.set(show ? "0" : "1");
             update();
@@ -477,8 +495,11 @@ function upload(): void {
       saveSnoozes(snoozes);
       const count = Object.keys(imported).filter((key) => key in snoozes).length;
       message = `Imported ${count} snooze${count === 1 ? "" : "s"}.`;
-    } catch {
-      message = `${file.name} is no export of snoozes.`;
+    } catch (error) {
+      message =
+        error instanceof ForeignExportError
+          ? `${file.name} has the snoozes of another site, ${error.site}.`
+          : `${file.name} is no export of snoozes.`;
     }
     update();
     const note = document.createElement("div");

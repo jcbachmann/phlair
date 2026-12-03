@@ -69,6 +69,7 @@ function items(view: EditorView, href: string, embed: Embed, offset: number): Dr
       label: "Text flows around the image",
       icon: float ? "fa-check-square-o" : "fa-square-o",
       selected: float,
+      checkbox: true,
       disabled: layout !== "left" && layout !== "right",
       run: () => replace(setOption(embed, "float", float ? null : true)),
     },

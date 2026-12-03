@@ -10,7 +10,9 @@ import { addStyle } from "./style";
 export interface DropdownItem {
   label: string;
   icon?: string;
+  /** A choice among others (e.g. sizes), or with `checkbox` an option that is on or off: chosen or not. */
   selected?: boolean;
+  checkbox?: boolean;
   disabled?: boolean;
   run?: () => void;
   /** A heading for the items below it. */
@@ -51,6 +53,12 @@ function focusable(menu: HTMLElement): HTMLElement[] {
   return Array.from(menu.querySelectorAll<HTMLElement>("a[href]:not([aria-disabled='true'])"));
 }
 
+/** Focuses an item, scrolled into view in a menu that scrolls, the page staying where it is. */
+function focusItem(item: HTMLElement | null | undefined): void {
+  item?.focus({ preventScroll: true });
+  item?.scrollIntoView({ block: "nearest" });
+}
+
 /** The arrow keys, Home and End move the focus through the items; Space runs one, Tab leaves. */
 function onMenuKeyDown(event: KeyboardEvent): void {
   const menu = event.currentTarget as HTMLElement;
@@ -67,7 +75,7 @@ function onMenuKeyDown(event: KeyboardEvent): void {
   }[event.key];
   if (next !== undefined) {
     event.preventDefault();
-    items[(next + items.length) % items.length]?.focus({ preventScroll: true });
+    focusItem(items[(next + items.length) % items.length]);
   } else if (event.key === " " && at >= 0) {
     event.preventDefault();
     items[at].click();
@@ -116,8 +124,10 @@ export function showDropdown(
       link.className = "phabricator-action-view-item";
       link.href = "#";
       link.textContent = item.label;
-      // A choice among others (e.g. sizes): checked or not.
-      link.setAttribute("role", item.selected === undefined ? "menuitem" : "menuitemradio");
+      link.setAttribute(
+        "role",
+        item.selected === undefined ? "menuitem" : item.checkbox ? "menuitemcheckbox" : "menuitemradio",
+      );
       if (item.selected !== undefined) {
         link.setAttribute("aria-checked", String(item.selected));
       }
@@ -143,7 +153,7 @@ export function showDropdown(
   }
   const menu = showDropdownContent(x, y, list, className, alignRight, owner);
   // On the chosen item, if one is.
-  menu.querySelector<HTMLElement>("[aria-checked='true']:not([aria-disabled='true'])")?.focus({ preventScroll: true });
+  focusItem(menu.querySelector<HTMLElement>("[role=menuitemradio][aria-checked='true']:not([aria-disabled='true'])"));
   return menu;
 }
 
@@ -214,7 +224,7 @@ export function showDropdownContent(
   openOwner?.setAttribute("aria-expanded", "true");
   menu.addEventListener("keydown", onMenuKeyDown);
   listen(true);
-  focusable(menu)[0]?.focus({ preventScroll: true });
+  focusItem(focusable(menu)[0]);
   return menu;
 }
 
