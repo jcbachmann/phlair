@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { keyLabel, matchesKey } from "../src/phizziwig/keys";
 
 const key = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
@@ -33,5 +33,26 @@ describe("matchesKey", () => {
   it("shows keys with Ctrl outside of Macs", () => {
     expect(keyLabel("Mod-Shift-x")).toBe("Ctrl+Shift+X");
     expect(keyLabel("F1")).toBe("F1");
+    expect(keyLabel("Alt-ArrowUp")).toBe("Alt+↑");
+  });
+
+  it("matches and shows Ctrl beside Cmd on a Mac", async () => {
+    const platform = Object.getOwnPropertyDescriptor(Navigator.prototype, "platform")!;
+    Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
+    try {
+      vi.resetModules();
+      const mac = await import("../src/phizziwig/keys");
+      // Ctrl+⌥+3, not ⌘⇧3 (a screenshot).
+      expect(mac.matchesKey(key({ key: "£", code: "Digit3", ctrlKey: true, altKey: true }), "Ctrl-Alt-3")).toBe(true);
+      expect(mac.matchesKey(key({ key: "3", code: "Digit3", metaKey: true, altKey: true }), "Ctrl-Alt-3")).toBe(false);
+      expect(mac.matchesKey(key({ key: "b", code: "KeyB", metaKey: true }), "Mod-b")).toBe(true);
+      expect(mac.matchesKey(key({ key: "b", code: "KeyB", ctrlKey: true }), "Mod-b")).toBe(false);
+      expect(mac.keyLabel("Ctrl-Alt-3")).toBe("⌃⌥3");
+      expect(mac.keyLabel("Mod-Shift-x")).toBe("⌘⇧X");
+    } finally {
+      Object.defineProperty(Navigator.prototype, "platform", platform);
+      delete (navigator as unknown as Record<string, unknown>).platform;
+      vi.resetModules();
+    }
   });
 });

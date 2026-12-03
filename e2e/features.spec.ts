@@ -1180,7 +1180,9 @@ test.describe("review fixes", () => {
     await expect(page.locator(".rme-shortcuts")).toBeVisible();
   });
 
-  test("Enter in the search right after typing takes the first result for what is typed", async ({ page }) => {
+  test("Enter in the search right after typing takes what was typed exactly; other results show first", async ({
+    page,
+  }) => {
     await openNewWikiPage(page, "Fast picker");
     await editor(page).click();
     await page.keyboard.press("Control+Shift+k");
@@ -1190,7 +1192,17 @@ test.describe("review fixes", () => {
     await expect(page.locator(".rme-picker .jx-result.focused")).toContainText("Remarkup Demo");
     await input.fill("calib");
     await page.keyboard.press("Enter");
+    // Not taken unseen: shown, the first one focused, for another Enter.
+    await expect(page.locator(".rme-picker .jx-result.focused")).toContainText("T1: Calibrate the detector");
+    expect(await source(page)).toBe("");
+    await page.keyboard.press("Enter");
     await expect.poll(() => source(page)).toBe("{T1}");
+    // A reference typed is taken at once.
+    await page.keyboard.type(" ");
+    await page.keyboard.press("Control+Shift+k");
+    await input.fill("T2");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => source(page)).toBe("{T1} {T2}");
   });
 
   test("a bare URL changed to a task becomes its reference; Open stays on the site", async ({ page, context }) => {
@@ -4303,6 +4315,18 @@ test.describe("menus by keyboard", () => {
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowDown");
     await expect(picker).toContainText("4 × 3");
+    // Up to the first row, not into the header row, which picks the same.
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("ArrowUp");
+    }
+    await expect(picker).toContainText("4 × 1");
+    await expect(page.locator(".rme-table-picker-cell:focus")).toHaveAttribute(
+      "aria-label",
+      "4 × 1: columns × rows, plus a header row",
+    );
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(picker).toContainText("4 × 3");
     await page.keyboard.press("Enter");
     await expect.poll(() => source(page)).toMatch(/^\| Column 1 \| Column 2 \| Column 3 \| Column 4 \|\n(.*\n){4}\n$/);
   });
@@ -5868,6 +5892,22 @@ test.describe("SharePoint links", () => {
     await expect.poll(source).toBe(text.replace("- [ ]", "- [x]"));
     await expect(page.locator(".rme-check-note")).toHaveCount(0);
   });
+});
+
+test("Markdown habits work in table cells too, with undo as in the text", async ({ page }) => {
+  await startWith(page, "| a | b |\n| --- | --- |\n| x | y |");
+  await page.locator(".rme-table-editor td", { hasText: "x" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" *it*");
+  await expect.poll(() => source(page)).toContain("| x //it// | y |");
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => source(page)).toContain("| x *it* | y |");
+  // Typed over selected text, a backtick makes it monospaced.
+  await page.locator(".rme-table-editor td", { hasText: "y" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+Home");
+  await page.keyboard.type("`");
+  await expect.poll(() => source(page)).toContain("| `y` |");
 });
 
 test.describe("the table bar by keyboard", () => {

@@ -2,18 +2,21 @@
 // "Mod-Shift-x"): matched with every modifier (see shortcutsOf() for why not
 // by CodeMirror's keymap), and shown in tooltips.
 
-const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+export const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
-/** True if the event is the key, e.g. "Mod-Shift-x" (Mod is Cmd on a Mac, else Ctrl). */
+/**
+ * True if the event is the key, e.g. "Mod-Shift-x": Mod is Cmd on a Mac,
+ * else Ctrl; Ctrl is Ctrl beside Cmd, for keys of Macs ("Ctrl-Alt-3").
+ */
 export function matchesKey(event: KeyboardEvent, key: string): boolean {
   const parts = key.split("-");
   const name = parts.pop()!;
   const mod = parts.includes("Mod");
+  const ctrl = parts.includes("Ctrl");
   const shift = parts.includes("Shift");
   const alt = parts.includes("Alt");
   return (
-    (MAC ? event.metaKey : event.ctrlKey) === mod &&
-    (MAC ? event.ctrlKey : event.metaKey) === false &&
+    (MAC ? event.metaKey === mod && event.ctrlKey === ctrl : event.ctrlKey === (mod || ctrl) && !event.metaKey) &&
     event.shiftKey === shift &&
     event.altKey === alt &&
     keyMatches(event, name)
@@ -39,7 +42,7 @@ export function keyLabel(key: string): string {
   const arrows: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
   const shown = name.length === 1 ? name.toUpperCase() : (arrows[name] ?? name);
   const labels: Record<string, string> = MAC
-    ? { Mod: "⌘", Shift: "⇧", Alt: "⌥" }
-    : { Mod: "Ctrl+", Shift: "Shift+", Alt: "Alt+" };
+    ? { Mod: "⌘", Ctrl: "⌃", Shift: "⇧", Alt: "⌥" }
+    : { Mod: "Ctrl+", Ctrl: "Ctrl+", Shift: "Shift+", Alt: "Alt+" };
   return parts.map((part) => labels[part]).join("") + shown;
 }

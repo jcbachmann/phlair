@@ -205,7 +205,9 @@ test("submits a comment with Ctrl+Enter", async ({ page }) => {
 test("can be switched off and remembers that", async ({ page }) => {
   await openWithEditor(page, "/phriction/edit/2/");
   const toggle = page.locator(".rme-toggle");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".rme-editor")).toHaveCount(0);
   await expect(page.locator(".rme-format")).toHaveCount(0);
   await expect(textarea(page)).toBeVisible();

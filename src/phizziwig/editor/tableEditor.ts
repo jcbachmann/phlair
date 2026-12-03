@@ -248,7 +248,11 @@ function editCell(
             const setFromSource = update.transactions.some((tr) => tr.annotation(fromSource));
             if (update.docChanged && !setFromSource && !opening) {
               const pasted = update.transactions.some((tr) => tr.isUserEvent("input.paste"));
-              onInput(view, dom, cell, update.state.doc.toString(), pasted);
+              // An undo step of its own, as in the text: a paste, the conversion of "*x*" (markdown.ts).
+              const isolate = pasted
+                ? "full"
+                : (update.transactions.map((tr) => tr.annotation(isolateHistory)).find(Boolean) ?? null);
+              onInput(view, dom, cell, update.state.doc.toString(), pasted, isolate);
             }
           }),
           EditorView.domEventHandlers({
@@ -594,7 +598,14 @@ function cellLocation(view: EditorView, dom: TableDom, cell: HTMLElement) {
 }
 
 /** Writes the text of a cell into the source, changing only that cell. */
-function onInput(view: EditorView, dom: TableDom, cell: HTMLElement, typed: string, pasted = false): void {
+function onInput(
+  view: EditorView,
+  dom: TableDom,
+  cell: HTMLElement,
+  typed: string,
+  pasted = false,
+  isolate: "before" | "after" | "full" | null = null,
+): void {
   // Firefox may type a space as a no-break space; the source gets a space.
   const value = typed.replace(/\u00a0/g, " ");
   const text = dom.rmeText ?? "";
@@ -614,9 +625,9 @@ function onInput(view: EditorView, dom: TableDom, cell: HTMLElement, typed: stri
       view.dispatch({
         changes: { from: start + change.from, to: start + change.to, insert: change.insert },
         userEvent: pasted ? "input.paste" : "input.type",
-        // Typing that starts in a cell is an undo step of its own, and so is a paste.
-        annotations: pasted
-          ? isolateHistory.of("full")
+        // Typing that starts in a cell is an undo step of its own, and so is what the cell's editor made one.
+        annotations: isolate
+          ? isolateHistory.of(isolate)
           : cell.dataset.written === undefined
             ? isolateHistory.of("before")
             : [],
@@ -633,7 +644,7 @@ function onInput(view: EditorView, dom: TableDom, cell: HTMLElement, typed: stri
       view.dispatch({
         changes: { from, to: from + sourceLength(dom), insert: sourceOf(dom, formatTable(table).text) },
         userEvent: pasted ? "input.paste" : "input.table",
-        annotations: pasted ? isolateHistory.of("full") : [],
+        annotations: isolate ? isolateHistory.of(isolate) : [],
       });
     }
   } finally {

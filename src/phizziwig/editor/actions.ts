@@ -3,7 +3,7 @@
 
 import { Prec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { keyLabel, matchesKey } from "../keys";
+import { keyLabel, MAC, matchesKey } from "../keys";
 import { nativeButton } from "../phorge";
 import { INLINE_FORMATS } from "../syntax";
 import { buttonIcon } from "../toolbar";
@@ -90,7 +90,8 @@ export const ACTIONS: Action[] = [
     label: `Heading ${level}`,
     group: "Headings",
     icon: "fa-header",
-    key: `Mod-Shift-${level}`,
+    // Not ⌘⇧3/4/5 on a Mac: they take screenshots there.
+    key: MAC ? `Ctrl-Alt-${level}` : `Mod-Shift-${level}`,
     run: setHeading(level),
     // The first levels in the insert menu, as "/h1".
     ...(level <= 3 ? { insert: `h${level}` } : {}),

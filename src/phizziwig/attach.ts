@@ -42,7 +42,7 @@ import { compactToolbar } from "./compactToolbar";
 import { feedbackUrl } from "./feedback";
 import { showTablePicker } from "./editor/tablePicker";
 import { fileDropTarget, fileUpload, submitWhenUploaded, uploadPanel } from "./editor/upload";
-import { keyLabel } from "./keys";
+import { keyLabel, MAC } from "./keys";
 import { CONTROL, notifyChange, rendererFor, TOOLBAR } from "./phorge";
 import { BlockRenderer } from "./renderer";
 import { storedChoice } from "../storage";
@@ -279,7 +279,9 @@ const overrides: ToolbarOverride[] = [
  */
 function withHints(placeholder: string): string {
   const text = placeholder.trim();
-  return `${text}${/[.…!?:]$/.test(text) ? "" : "."} Type / to insert, F1 for shortcuts.`;
+  // On a Mac, F1 needs Fn.
+  const overview = MAC ? keyLabel("Mod-/") : "F1";
+  return `${text}${/[.…!?:]$/.test(text) ? "" : "."} Type / to insert, ${overview} for shortcuts.`;
 }
 
 /** The red, green, blue and alpha of a computed color ("rgb(…)" or "rgba(…)"); null for others. */
@@ -411,6 +413,7 @@ class LiveEditor {
               phabricatorAutocomplete,
               cellSlashMenu,
               cellShortcuts,
+              markdownHabits,
               links,
               pickerRanges,
               keymap.of([
@@ -705,6 +708,7 @@ export function enhance(textarea: HTMLTextAreaElement): void {
       editor = new LiveEditor(textarea, root, (detached) => {
         editor = null;
         toggle.classList.remove("preview-active");
+        toggle.setAttribute("aria-pressed", "false");
         if (detached) {
           // Phorge removed the form; if it puts it back, start anew.
           toggle.remove();
@@ -715,6 +719,8 @@ export function enhance(textarea: HTMLTextAreaElement): void {
       editor.destroy();
     }
     toggle.classList.toggle("preview-active", enabled);
+    // On or off, also for screen readers.
+    toggle.setAttribute("aria-pressed", String(enabled));
   };
   bar.append(toggle);
   update(enabledChoice.get() === "1");

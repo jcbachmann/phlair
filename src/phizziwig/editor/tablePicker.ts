@@ -16,7 +16,8 @@ export function showTablePicker(view: EditorView, button: HTMLElement): void {
   label.className = "rme-table-picker-label";
   const grid = document.createElement("div");
   grid.className = "rme-table-picker-grid";
-  grid.setAttribute("role", "grid");
+  grid.setAttribute("role", "group");
+  grid.setAttribute("aria-label", "Size of the new table");
   const cells: HTMLElement[] = [];
   const mark = (columns: number, rows: number) => {
     cells.forEach((cell) => {
@@ -33,7 +34,13 @@ export function showTablePicker(view: EditorView, button: HTMLElement): void {
       cell.className = row === 0 ? "rme-table-picker-cell rme-header" : "rme-table-picker-cell";
       cell.dataset.col = String(col);
       cell.dataset.row = String(row);
-      cell.setAttribute("aria-label", `${col + 1} columns, ${Math.max(1, row)} rows`);
+      cell.setAttribute("role", "button");
+      cell.setAttribute("aria-label", `${col + 1} × ${Math.max(1, row)}: columns × rows, plus a header row`);
+      // The header row shows where the header goes; it picks what the first row picks, which the keys go to.
+      if (row === 0) {
+        cell.tabIndex = -1;
+        cell.setAttribute("aria-hidden", "true");
+      }
       cell.addEventListener("mouseenter", () => mark(col + 1, Math.max(1, row)));
       cell.addEventListener("focus", () => mark(col + 1, Math.max(1, row)));
       cell.addEventListener("click", (event) => {
@@ -55,7 +62,7 @@ export function showTablePicker(view: EditorView, button: HTMLElement): void {
     }
     event.preventDefault();
     const to = (value: number, max: number) => Math.min(max, Math.max(0, value));
-    cells[to(Number(row) + move[1], ROWS) * COLUMNS + to(Number(col) + move[0], COLUMNS - 1)].focus();
+    cells[Math.max(1, to(Number(row) + move[1], ROWS)) * COLUMNS + to(Number(col) + move[0], COLUMNS - 1)].focus();
   });
   content.append(grid, label);
   const rect = button.getBoundingClientRect();

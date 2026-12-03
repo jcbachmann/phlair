@@ -126,9 +126,10 @@ nothing moves when the cursor moves.
   monospaced, list, code and quote buttons work like the editor's: a second click undoes the first, and list items get
   no indentation.
 - **Keyboard shortcuts:** `Ctrl+B`/`I`/`U`/`E` (bold, italic, underline, monospaced), `Ctrl+Shift+X`/`H`
-  (strikethrough, highlight), `Ctrl+Shift+1`–`5` (heading levels), `Ctrl+Shift+7`/`8`/`9` (numbered, bulleted,
-  checklist), `Ctrl+K` (link). They are named in the tooltips, also of Phorge's own buttons; `F1`, `Ctrl+/` (where
-  `/` needs no Shift) or the keyboard button shows them all; the empty editor says so.
+  (strikethrough, highlight), `Ctrl+Shift+1`–`5` (heading levels; on a Mac `⌃⌥1`–`5`, as `⌘⇧3`–`5` take
+  screenshots), `Ctrl+Shift+7`/`8`/`9` (numbered, bulleted, checklist), `Ctrl+K` (link); on a Mac `⌘` for `Ctrl`.
+  They are named in the tooltips, also of Phorge's own buttons; `F1`, `Ctrl+/` (where `/` needs no Shift) or the
+  keyboard button shows them all; the empty editor says so (on a Mac `⌘/`, as `F1` needs `Fn` there).
 - **Find and replace:** `Ctrl+F` in the editor finds in all of the text (the browser's find only sees the part on the
   screen), in a bar below the toolbar; `Enter`/`F3` go to the next match, `Escape` closes it.
 - **Menus by keyboard:** the menus (images, shortcuts, Phuture's) take the focus when they open: the arrow keys,

@@ -161,6 +161,12 @@ function ordered(wiki: Groups, tasks: Groups): Target[] {
   ]);
 }
 
+/** Whether a result is what was typed: its reference ("T12", a URL), its name, or its target. */
+function isExactly(target: Target, query: string): boolean {
+  const typed = query.trim().toLowerCase();
+  return [target.reference, target.label, target.target].some((value) => value?.toLowerCase() === typed);
+}
+
 export async function search(query: string): Promise<Target[]> {
   query = query.trim();
   if (!query) {
@@ -377,10 +383,12 @@ class Picker {
       if (this.shownQuery === this.input.value && this.focus !== null) {
         this.accept(this.focus);
       } else {
-        // Typed faster than the search: take the first result for what is typed.
+        // Typed faster than the search: what was typed exactly (a reference,
+        // a URL, a name) is taken at once; other results show first (changed()),
+        // for another Enter, so nothing is picked that was not seen.
         const query = this.input.value;
         void (this.options.search ?? search)(query).then(([first]) => {
-          if (first && current === this && this.input.value === query) {
+          if (first && current === this && this.input.value === query && isExactly(first, query)) {
             this.choose(first);
           }
         });
