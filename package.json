@@ -29,11 +29,11 @@
     "sign:firefox": "node build.mjs --extension && web-ext sign"
   },
   "dependencies": {
-    "@codemirror/commands": "6.11.1",
-    "@codemirror/search": "6.7.2",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.43.15",
-    "@lezer/markdown": "1.8.1"
+    "@codemirror/view": "6.44.2",
+    "@lezer/markdown": "1.8.2"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
