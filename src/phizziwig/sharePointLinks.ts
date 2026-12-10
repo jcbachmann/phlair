@@ -160,11 +160,17 @@ export function showOpenWays(anchor: HTMLAnchorElement): boolean {
   return true;
 }
 
-/** Opens a way: a page as the link opens it (Phorge's open in a new tab), an app with a note while it starts. */
+/**
+ * Opens a way: a page as the link opens it (Phorge's open in a new tab), an app with a note while it starts. An app's
+ * link targets this tab by name: Firefox opens a link without a target to another host from a pinned tab in a new
+ * tab, which would stay empty while the browser hands the link to the app.
+ */
 function follow(anchor: HTMLAnchorElement, way: OpenWay): void {
   const go = document.createElement("a");
   go.href = way.href;
-  if (!way.app && anchor.target) {
+  if (way.app) {
+    go.target = "_self";
+  } else if (anchor.target) {
     go.target = anchor.target;
     go.rel = "noopener noreferrer";
   }

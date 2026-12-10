@@ -353,7 +353,7 @@ describe("enhanceSharePointLinks", () => {
     vi.useFakeTimers();
     const followed: string[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-      followed.push(`${this.getAttribute("href")} ${this.target || "here"}`);
+      followed.push(`${this.getAttribute("href")} ${this.target || "(none)"}`);
     });
     /** Clicks the item of the menu under a heading. */
     const choose = (link: HTMLAnchorElement, heading: string, label: string) => {
@@ -377,7 +377,8 @@ describe("enhanceSharePointLinks", () => {
     expect(document.querySelector(".phizziwig-sharepoint-note")).toBeNull();
 
     choose(link, "Open file", "In Excel");
-    expect(followed.pop()).toBe(`ms-excel:ofe|u|${SITE}/sites/P/Shared%20Documents/Plans/Budget.xlsx here`);
+    // By name in this tab: Firefox would open a link without a target from a pinned tab in a new one, which stays empty.
+    expect(followed.pop()).toBe(`ms-excel:ofe|u|${SITE}/sites/P/Shared%20Documents/Plans/Budget.xlsx _self`);
     const note = () => document.querySelector(".phizziwig-sharepoint-note");
     expect(note()!.textContent).toBe("Opening in Excel…");
     vi.advanceTimersByTime(HELP_AFTER);

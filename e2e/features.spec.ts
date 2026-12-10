@@ -5785,6 +5785,7 @@ test.describe("SharePoint links", () => {
           if (event.target instanceof HTMLAnchorElement && event.target.href.startsWith("onedriphe:")) {
             event.preventDefault();
             document.documentElement.dataset.followed = event.target.href;
+            document.documentElement.dataset.followedTarget = event.target.target;
           }
         },
         true,
@@ -5796,6 +5797,8 @@ test.describe("SharePoint links", () => {
       "data-followed",
       "onedriphe:https://contoso.sharepoint.com/sites/Projects/Shared%20Documents/Spec.docx",
     );
+    // In this tab: without a target, Firefox would open it from a pinned tab in a new one, which stays empty.
+    await expect(page.locator("html")).toHaveAttribute("data-followed-target", "_self");
     const note = page.locator(".phizziwig-sharepoint-note");
     await expect(note).toHaveText("Opening in Explorer…");
     await page.clock.runFor(5_000);
