@@ -429,7 +429,10 @@ test("places tooltips like Phorge's, also when the toolbar sticks to the top", a
 });
 
 /** The box of the first letter of the text of each element (not of spaces, nor of the zero-width spaces of markers). */
-function firstLetters(page: Page, selector: string): Promise<{ left: number; top: number; height: number }[]> {
+function firstLetters(
+  page: Page,
+  selector: string,
+): Promise<{ left: number; top: number; width: number; height: number }[]> {
   return page.locator(selector).evaluateAll((elements) =>
     elements.map((el) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -439,8 +442,8 @@ function firstLetters(page: Page, selector: string): Promise<{ left: number; top
           const range = document.createRange();
           range.setStart(node, i);
           range.setEnd(node, i + 1);
-          const { left, top, height } = range.getBoundingClientRect();
-          return { left, top, height };
+          const { left, top, width, height } = range.getBoundingClientRect();
+          return { left, top, width, height };
         }
       }
       throw new Error(`No text in ${el.outerHTML}`);
@@ -452,6 +455,9 @@ function firstLetters(page: Page, selector: string): Promise<{ left: number; top
  * Where the bullet, number or checkbox of each item is drawn, from the first
  * letter of its text: the box of the dark pixels left of the letter in a
  * screenshot, as no element has the box of what the browser draws for them.
+ * From the letter as drawn, not from its box: the browser draws both on whole
+ * pixels, so where the editor and the preview lie at different fractions of a
+ * pixel, a box measure would differ by a pixel in each.
  */
 async function markers(page: Page, selector: string): Promise<number[][]> {
   const letters = await firstLetters(page, selector);
@@ -465,9 +471,8 @@ async function markers(page: Page, selector: string): Promise<number[][]> {
       context.drawImage(image, 0, 0);
       // Screenshots are in device pixels.
       const scale = image.width / innerWidth;
-      return letters.map(({ left: x, top: y, height }) => {
-        // Up to 40px left of the letter, in its line (not in the lines above and below it).
-        const [left, top, right, bottom] = [x - 40, y - 2, x - 1, y + height + 2].map((n) => Math.round(n * scale));
+      // The box of the dark pixels in a part of the screenshot, in device pixels of the screenshot.
+      const ink = (left: number, top: number, right: number, bottom: number) => {
         if (left < 0 || top < 0 || bottom > image.height) {
           throw new Error("An item outside the window");
         }
@@ -477,14 +482,23 @@ async function markers(page: Page, selector: string): Promise<number[][]> {
         for (let k = 0; k < data.length; k += 4) {
           if (0.3 * data[k] + 0.59 * data[k + 1] + 0.11 * data[k + 2] < 170) {
             const [column, row] = [(k / 4) % width, Math.floor(k / 4 / width)];
-            box[0] = Math.min(box[0], column);
-            box[1] = Math.min(box[1], row);
-            box[2] = Math.max(box[2], column);
-            box[3] = Math.max(box[3], row);
+            box[0] = Math.min(box[0], left + column);
+            box[1] = Math.min(box[1], top + row);
+            box[2] = Math.max(box[2], left + column);
+            box[3] = Math.max(box[3], top + row);
           }
         }
-        // From the letter, in CSS pixels.
-        return box.map((n, i) => Math.round((n + (i % 2 ? top : left)) / scale - (i % 2 ? y : x)));
+        return box;
+      };
+      return letters.map(({ left: x, top: y, width, height }) => {
+        // In the item's line (not in the lines above and below it): the letter, and up to 40px left of it.
+        const [left, top, start, end, bottom] = [x - 40, y - 2, x, x + width, y + height + 2].map((n) =>
+          Math.round(n * scale),
+        );
+        const letter = ink(start, top, end, bottom);
+        const marker = ink(left, top, start - Math.round(scale), bottom);
+        // From the letter's top left, in CSS pixels.
+        return marker.map((n, i) => Math.round((n - letter[i % 2]) / scale));
       });
     },
     { png, letters },

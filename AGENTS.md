@@ -222,6 +222,10 @@ Every item, also for a change that looks small; say which were skipped and why.
 - `settled()` waits for the editor's `aria-busy`, which covers the renderings and the measurement of the space between
   blocks. A change of the page's styles (also a font loading for content a test adds) makes the editor measure again,
   from no space: call `settled()` again after changing the page (it was flaky without, 1 run in 40).
+- **Pixel checks measure from what the browser drew, not from element boxes**: glyphs and images are drawn on whole
+  pixels, so two places with the same layout at different fractions of a pixel differ by a pixel in each (the list
+  test failed that way after a font update, with the layout equal to 0.001px). `markers()` in `e2e/editor.spec.ts`
+  takes each marker from the drawn first letter.
 - A mutation made with `sed` may silently not apply (Prettier wraps lines differently): count the changed line with
   `grep -c` before running the tests, else a passing test proves nothing.
 - Reproduce a reported bug in a throwaway `e2e/zz-*.spec.ts` (delete it afterwards) before fixing it, with invented
