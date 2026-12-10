@@ -22,6 +22,7 @@ import { over, parseColor, type Rgba, WHITE } from "./colors";
 import { parseHtml } from "./html";
 import { linkMarkup, linkName, linkTarget } from "./linkMarkup";
 import { sharePointOfPath } from "./localPaths";
+import { objectReference, wikiPageSlug } from "./phorgeUrls";
 import { sharePointLabel, sharePointLink } from "./sharepoint";
 import { inMonospace } from "./syntax";
 
@@ -827,12 +828,35 @@ export function sharePointToRemarkup(text: string): string | null {
 }
 
 /**
+ * A URL of this Phorge pasted alone, as its reference (phorgeUrls.ts): a wiki
+ * page as "[[ a/b/ ]]", a task or revision as "{T12}" (or "T12#345" with the
+ * anchor of a comment). Phorge shows them with their titles, and they stay
+ * links when Phorge moves to another host. Links in pasted HTML stay as they
+ * are: they have their names.
+ */
+export function phorgeUrlToRemarkup(text: string): string | null {
+  const url = text.trim();
+  if (!/^https?:\/\/\S+$/.test(url)) {
+    return null;
+  }
+  const slug = wikiPageSlug(url);
+  return slug ? linkMarkup(slug) : objectReference(url);
+}
+
+/**
  * A pasted SharePoint URL or local path of a library as a link
- * (sharePointToRemarkup()), unless it goes into monospaced text, which is
- * literal: `before` is the text of its line before it.
+ * (sharePointToRemarkup()), or a URL of this Phorge as its reference
+ * (phorgeUrlToRemarkup()), unless it goes into monospaced text, which is
+ * literal: `before` is the text of its line before it. Phorge reads a
+ * reference or wiki link only after a character that is no letter, digit or
+ * "_": right after a word, the URL stays a URL, which it still links.
  */
 export function pastedLink(before: string, text: string): string | null {
-  return inMonospace(before) ? null : sharePointToRemarkup(text);
+  if (inMonospace(before)) {
+    return null;
+  }
+  const afterWord = /[\p{L}\p{N}_]$/u.test(before + /^\s*/.exec(text)![0]);
+  return sharePointToRemarkup(text) ?? (afterWord ? null : phorgeUrlToRemarkup(text));
 }
 
 /**

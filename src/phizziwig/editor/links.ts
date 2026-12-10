@@ -86,8 +86,8 @@ function linkResult(form: Link["form"], target: Target, text: string, initial?: 
 
 /** What a link points to now, for the dialog: picked again when its link field is not changed. */
 function currentTarget(link: Link): Target {
-  // Without its text: a URL bare, a page or path in brackets.
-  const reference = /^[a-z]+:/i.test(link.target) ? link.target : linkMarkup(link.target);
+  // Without its text, as it is written: a bare URL bare, else in brackets ("[[ https://… ]]", a page or path).
+  const reference = link.form === "bare" ? link.target : linkMarkup(link.target);
   return { label: link.target, icon: "fa-link", reference, target: link.target };
 }
 

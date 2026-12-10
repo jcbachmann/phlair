@@ -1,8 +1,10 @@
 // Pasting: rich text (web pages, Word, Google Docs, spreadsheets) and
 // Markdown arrive as remarkup, see src/paste.ts (Ctrl+Z after the paste gives
-// the plain text), and its images are uploaded; a URL pasted over selected text links it; lines
-// pasted into a quote stay in the quote. Ctrl+Shift+V pastes the plain text,
-// and code blocks (also in quotes) always get it.
+// the plain text), and its images are uploaded; SharePoint links and paths
+// and URLs of this Phorge pasted alone become links and references
+// (pastedLink(), also in table cells); a URL pasted over selected text links
+// it; lines pasted into a quote stay in the quote. Ctrl+Shift+V pastes the
+// plain text, and code blocks (also in quotes) always get it.
 
 import { isolateHistory } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
@@ -18,6 +20,7 @@ import {
 } from "../paste";
 import { linkMarkup } from "../linkMarkup";
 import { embeddedFile, fetchImage, fileByPhid } from "../phorge";
+import { wikiPageSlug } from "../phorgeUrls";
 import { inMonospace, LITERAL_BLOCKS, QUOTE_LINE, quoteDepth, quoteMarkers } from "../syntax";
 import { locate, parseTable } from "../table";
 import { TABLE_LINE } from "../blocks";
@@ -28,7 +31,11 @@ import { hasText, uploadInPlace, uploadPlaceholder } from "./upload";
 /** Until when a paste is a plain one: Ctrl+Shift+V was pressed just before. */
 let plainUntil = 0;
 
-/** A single URL pasted over selected text on one line, as a link with that text. */
+/**
+ * A single URL pasted over selected text on one line, as a link with that
+ * text; a page of this wiki by its slug. (A task's stays a URL: "[[ T12 | x ]]"
+ * would be a wiki page.)
+ */
 export function linkSelection(view: EditorView, text: string): boolean {
   const { state } = view;
   const range = state.selection.main;
@@ -43,7 +50,7 @@ export function linkSelection(view: EditorView, text: string): boolean {
   ) {
     return false;
   }
-  const insert = linkMarkup(text, selected);
+  const insert = linkMarkup(wikiPageSlug(text) ?? text, selected);
   view.dispatch({
     changes: { from: range.from, to: range.to, insert },
     selection: { anchor: range.from + insert.length },

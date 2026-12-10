@@ -54,7 +54,10 @@ _Settings → Phlair_, see `docs/PHORGE.md`).
 - **Enter in the marker of a list item** (e.g. at the start of its line) makes an empty line above the item, as in
   Obsidian; at the start of its text, an empty item above, also in the first item (until 2026-11-25 the first item
   made room above the list instead; the maintainer asked for the item).
-- **Ctrl+K without a link text writes a task as its card** (`{T12}`); other targets stay references.
+- **Ctrl+K without a link text writes a task as its card** (`{T12}`); other targets stay references, and a URL in
+  brackets (`[[ https://… ]]`, also when the text of a link is cleared; a bare URL that is only confirmed stays bare):
+  no "." or ")" after it is taken into it, and it is not converted as a pasted URL of Phorge is (a paste becomes
+  `[[ wiki/page/ ]]` or `{T12}`, `Ctrl+Z` gives the URL).
 - **Markdown habits** convert automatically (`*x*` → `//x//`, Markdown links stay, Phorge renders them); never in
   remarkup that only Phorge has, nor in project tags, mentions and wiki links (`markdownPaste.ts`).
 - **Phorge's Preview (eye) button stays visible**: the maintainer uses it to check the real rendering.

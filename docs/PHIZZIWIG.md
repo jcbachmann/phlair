@@ -66,9 +66,9 @@ nothing moves when the cursor moves.
   columns, `Alt+F10` goes to the table's bar (the arrow keys go through its buttons, `Enter` presses one, `Escape` goes
   back), `Ctrl+Z` undoes, and typing `[[` in a cell adds the closing `]]`. A cell is edited like a line of the text:
   formatting buttons and shortcuts, `Ctrl+K`, the link bubble, a URL pasted over selected text, pasted SharePoint
-  links and local paths of SharePoint libraries (they become links, see Pasting; `Ctrl+Z` gives them back as
-  pasted), uploads (the upload button, pasting and dropping files), Phorge's autocomplete and the insert menu (with
-  what fits in a cell) work in cells.
+  links, local paths of SharePoint libraries and URLs of this Phorge (they become links and references, see Pasting;
+  `Ctrl+Z` gives them back as pasted), uploads (the upload button, pasting and dropping files), Phorge's autocomplete
+  and the insert menu (with what fits in a cell) work in cells.
 - **New tables** from the table button: pick the size in a grid, and the table opens for editing with its first header
   cell selected. A pasted table (also cells of a spreadsheet or a table of a web page) opens for editing in the cell
   the paste ends in; in a quote, and pasted with `Ctrl+Shift+V`, it stays text. Pasted text goes into a cell on one
@@ -87,7 +87,8 @@ nothing moves when the cursor moves.
   people, projects, repositories and other objects. Selected text is the link's text (and stays highlighted while
   the dialog is open); with the cursor on a link, a reference or a card (`T12`, `@alice`, `{T12}`) they change it.
   Without a text, the target alone is written: a task picked anew as its card (`{T12}`, which shows its title and
-  status), others as their reference (`@alice`, `D3`, a URL), and the reference being changed as it was written;
+  status), others as their reference (`@alice`, `D3`), a URL in brackets (`[[ https://… ]]`, as typed, not converted
+  like a pasted one), and the reference being changed as it was written;
   without a target, the text alone; without either, nothing. `Tab` goes between the fields, `Enter` applies.
 - With the cursor in a link, a **bubble** offers to open, change or remove it. A URL pasted over selected text links it.
 - **Phorge's autocomplete menu** for `@user`, `#project`, `[[ wiki page`, `:emoji` and `((short URL`, with the
@@ -193,6 +194,11 @@ nothing moves when the cursor moves.
   A name may include folders above it, for one that is not unique by itself, and names one library only. A name with an
   extension is a file's (`Plan.step`), else a folder's, also with digits only (`2026.11`). Other paths stay as pasted.
   Only with the Phorge library, which passes the list to the pages of users who have Phizziwig on.
+- **URLs of this Phorge** pasted alone become its references, which Phorge shows with their titles: a wiki page
+  (`https://…/w/projects/lab/`) becomes `[[ projects/lab/ ]]`, a task or revision (`https://…/T12`) its card `{T12}`,
+  and a link to a comment (`https://…/T12#345`) `T12#345`. A wiki page's URL pasted over selected text links it by its
+  slug. URLs with a query (a page's version, a diff's), of other applications, in links of pasted formatted text and
+  pasted right after a word (where Phorge would not read the reference) stay as they are.
 - `Ctrl+Shift+V` pastes plain text, and code blocks always get the plain text; undo right after a converted paste brings
   back the plain text.
 

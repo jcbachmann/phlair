@@ -174,7 +174,8 @@ export async function search(query: string): Promise<Target[]> {
   }
   if (URL_LIKE.test(query)) {
     const url = /^www\./i.test(query) ? `https://${query}` : query;
-    return [{ label: `Link to ${url}`, icon: "fa-link", reference: url, target: url }];
+    // As typed, in brackets: no conversion (as a paste does), and no "." or ")" after it taken into it.
+    return [{ label: `Link to ${url}`, icon: "fa-link", reference: linkMarkup(url), target: url }];
   }
   const id = /^T?(\d+)$/i.exec(query)?.[1];
   const words = query.split(/\s+/).filter((w) => w.length > 1);

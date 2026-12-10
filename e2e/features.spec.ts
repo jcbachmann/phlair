@@ -19,7 +19,7 @@ import {
   settled,
   textarea,
 } from "./helpers";
-import { authFile, FILES_URL } from "./env";
+import { authFile, BASE_URL, FILES_URL } from "./env";
 
 const source = (page: Page) => textarea(page).inputValue();
 const selected = (page: Page) =>
@@ -1433,6 +1433,35 @@ test.describe("second test round", () => {
     await page.keyboard.press("Delete");
     await paste(page, { text: markdown }, true);
     await expect.poll(() => source(page)).toBe(markdown);
+  });
+
+  test("a pasted URL of a wiki page or task becomes a wiki link or reference; Ctrl+Z gives the URL", async ({
+    page,
+  }) => {
+    await openNewWikiPage(page, "Phorge URL paste");
+    await editor(page).click();
+    const url = `${BASE_URL}/w/projects/widget-lab/configuration/`;
+    await paste(page, { text: url });
+    await expect.poll(() => source(page)).toBe("[[ projects/widget-lab/configuration/ ]]");
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => source(page)).toBe(url);
+    // Over selected text, the link has that name.
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Setup");
+    await page.keyboard.press("Control+a");
+    await paste(page, { text: url });
+    await expect.poll(() => source(page)).toBe("[[ projects/widget-lab/configuration/ | Setup ]]");
+    // Tasks and revisions with their titles, a comment by its anchor.
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Delete");
+    await paste(page, { text: `${BASE_URL}/T4321` });
+    await expect.poll(() => source(page)).toBe("{T4321}");
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => source(page)).toBe(`${BASE_URL}/T4321`);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Delete");
+    await paste(page, { text: `${BASE_URL}/T4321#98765` });
+    await expect.poll(() => source(page)).toBe("T4321#98765");
   });
 
   test("* and ` typed over selected text make it bold or monospaced", async ({ page }) => {
@@ -4587,18 +4616,18 @@ test.describe("the link dialog", () => {
     await link(page).press("Enter");
     await expect
       .poll(() => source(page))
-      .toBe("A https://example.com/a B [[ https://example.com/b | two ]] C [[ /T1 | three ]] D");
+      .toBe("A [[ https://example.com/a ]] B [[ https://example.com/b | two ]] C [[ /T1 | three ]] D");
     await blur(page);
     await change(page, "two");
     await link(page).fill("");
     await link(page).press("Enter");
-    await expect.poll(() => source(page)).toBe("A https://example.com/a B two C [[ /T1 | three ]] D");
+    await expect.poll(() => source(page)).toBe("A [[ https://example.com/a ]] B two C [[ /T1 | three ]] D");
     await blur(page);
     await change(page, "three");
     await text(page).fill("");
     await link(page).fill("");
     await link(page).press("Enter");
-    await expect.poll(() => source(page)).toBe("A https://example.com/a B two C  D");
+    await expect.poll(() => source(page)).toBe("A [[ https://example.com/a ]] B two C  D");
   });
 
   test("Ctrl+K on selected text: the text in the dialog and highlighted in the editor while it is open", async ({
@@ -4650,7 +4679,7 @@ test.describe("the link dialog", () => {
     await expect.poll(() => source(page)).toBe("[[ /T1 | the detector ]]");
   });
 
-  test("Ctrl+K and Enter keep a reference or card as written; a task picked anew is its card, a URL stays bare", async ({
+  test("Ctrl+K and Enter keep a reference or card as written; a task picked anew is its card, a URL in brackets", async ({
     page,
   }) => {
     await startWith(page, "See T1 and {T1}.");
@@ -4682,7 +4711,16 @@ test.describe("the link dialog", () => {
     await link(page).fill("https://example.com/z");
     await expect(picker(page).locator(".jx-result.focused")).toContainText("Link to");
     await page.keyboard.press("Enter");
-    await expect.poll(() => source(page)).toBe("See T1 and {T1}. {T1} https://example.com/z");
+    // As typed, not converted; the brackets keep a "." after it out of it.
+    await expect.poll(() => source(page)).toBe("See T1 and {T1}. {T1} [[ https://example.com/z ]]");
+    // Confirmed again, it keeps its brackets.
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Control+k");
+    await expect(link(page)).toHaveValue("https://example.com/z");
+    await page.keyboard.press("Enter");
+    await expect(picker(page)).toHaveCount(0);
+    await expect.poll(() => source(page)).toBe("See T1 and {T1}. {T1} [[ https://example.com/z ]]");
   });
 });
 
@@ -5875,6 +5913,20 @@ test.describe("SharePoint links", () => {
       await pasteInCell(page, first, " one\u2028two\u2029three");
       await expect.poll(() => source(page)).toContain("| x one two three |");
     }
+  });
+
+  test("pasted into a table cell, a URL of this Phorge becomes its reference; Ctrl+Z gives the URL", async ({
+    page,
+  }) => {
+    const TABLE = "| a | b |\n| --- | --- |\n| x | y |";
+    const url = `${BASE_URL}/T4321`;
+    await startWith(page, TABLE);
+    await pasteInCell(page, page.locator('.rme-table-editor td[data-col="0"]'), ` ${url}`);
+    await expect.poll(() => source(page)).toBe(TABLE.replace("| x |", "| x {T4321} |"));
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => source(page)).toBe(TABLE.replace("| x |", `| x ${url} |`));
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => source(page)).toBe(TABLE);
   });
 
   test("the checkbox of an item with such a link is saved", async ({ page }) => {

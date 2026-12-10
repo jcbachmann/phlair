@@ -64,6 +64,8 @@ shared.
 - `sharepoint.ts` reads SharePoint and OneDrive URLs (kind of file, name, site, desktop app); `sharePointLinks.ts`
   shows such links in rendered text, with a menu of the ways to open them, one of them
   [OneDriphe](../phorge/onedriphe/README.md)'s; `localPaths.ts` makes SharePoint URLs of pasted local paths.
+- `phorgeUrls.ts` reads URLs of this Phorge: pasted alone, a wiki page becomes `[[ a/b/ ]]`, a task or revision
+  `{T12}` (`T12#345` with a comment's anchor).
 - `editor/` holds the CodeMirror 6 extensions:
   - `livePreview.ts`: which blocks show as source and which rendered; `imagePreview.ts`: images beside the text;
     `mouseSelection.ts`: clicking and selecting in rendered blocks; `verticalMotion.ts`: `↑`/`↓`; `focus.ts`: when

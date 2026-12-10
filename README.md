@@ -24,8 +24,8 @@ nothing moves when the cursor moves. The stored text is exactly what you type: t
 - **Tables** are edited as tables, cell by cell, with a bar and keys for rows and columns.
 - **Links and references** by title (`Ctrl+K`), Phorge's autocomplete, and an insert menu (`/`) for everything from
   headings to image macros.
-- **Pasting** keeps the formatting of web pages, e-mails, Word and Markdown, uploads their images, and turns
-  SharePoint links and paths into named links.
+- **Pasting** keeps the formatting of web pages, e-mails, Word and Markdown, uploads their images, turns SharePoint
+  links and paths into named links, and URLs of Phorge's own pages into wiki links and references.
 - **Images and files** upload by pasting or dropping, in chunks for large files; a menu sets an image's size and layout.
 - **Around the editor:** a toolbar that needs no syntax knowledge, shortcuts (`F1`), find and replace, checkboxes that
   can be clicked in rendered text, phones and tablets.
