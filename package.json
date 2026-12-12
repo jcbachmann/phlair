@@ -36,15 +36,15 @@
     "@lezer/markdown": "1.8.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "@types/node": "26.6.6",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
     "darkreader": "4.9.135",
     "esbuild": "0.28.2",
     "jsdom": "31.0.1",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "typescript": "7.0.2",
-    "vitest": "5.1.1",
-    "web-ext": "10.8.0"
+    "vitest": "5.1.2",
+    "web-ext": "10.9.0"
   },
   "webExt": {
     "sourceDir": "dist/extension",
